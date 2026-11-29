@@ -3,7 +3,7 @@
 
   // theme
   const root = document.documentElement;
-  root.dataset.theme = localStorage.theme || (matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light");
+  root.dataset.theme = localStorage.theme || "light";
   $("#theme")?.addEventListener("click", () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; localStorage.theme = root.dataset.theme; });
 
   // toast

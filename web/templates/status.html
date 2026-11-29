@@ -1,8 +1,8 @@
 {% extends "base.html" %}{% block body %}
 <h1>Status</h1><p class="sub">Is everything running? Heartbeats from the VM workers.</p>
 <div class="tiles">
-<div class="tile" style="--tc:var(--ok)"><div class="k">Sent today</div><div class="v"><span data-count="{{sent_today}}">0</span><small class="muted" style="font-size:16px">/{{cap}}</small></div><div class="bar"><i data-w="{{ (100*sent_today/cap) if cap else 0 }}" style="width:0"></i></div></div>
-<div class="tile" style="--tc:var(--brand2)"><div class="k">Mode</div><div class="v" style="font-size:26px;margin-top:8px">{{mode}}</div></div></div>
+<div class="tile" style="--tc:#00b894"><div class="k">Sent today</div><div class="v"><span data-count="{{sent_today}}">0</span><small class="muted" style="font-size:16px">/{{cap}}</small></div><div class="bar"><i data-w="{{ (100*sent_today/cap) if cap else 0 }}" style="width:0"></i></div></div>
+<div class="tile" style="--tc:#ff3d9a"><div class="k">Mode</div><div class="v" style="font-size:26px;margin-top:8px">{{mode}}</div></div></div>
 <h2>Workers</h2><div class="tiles">
 {% for label,key,warn in [("Mailer","lastMailerAt",15),("Reply sync","lastSyncAt",180),("Enrichment","lastEnrichAt",60)] %}
 <div class="card" style="margin:0"><div class="k muted" style="font-size:12.5px;font-weight:600;text-transform:uppercase">{{label}}</div>

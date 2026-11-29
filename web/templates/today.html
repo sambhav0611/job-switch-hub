@@ -1,11 +1,11 @@
 {% extends "base.html" %}{% block body %}
 <h1>Today</h1><p class="sub">{{plan.today}} · review who to mail, then create drafts.</p>
 <div class="tiles">
-<div class="tile" style="--tc:var(--brand)"><div class="k">New to mail</div><div class="v" data-count="{{plan.new|length}}">0</div><div class="s">applied jobs awaiting outreach</div></div>
-<div class="tile" style="--tc:var(--warn)"><div class="k">Follow-ups due</div><div class="v" data-count="{{plan.followups|length}}">0</div><div class="s">threads ready for a nudge</div></div>
-<div class="tile" style="--tc:var(--ok)"><div class="k">Sent today</div><div class="v"><span data-count="{{plan.sent_today}}">0</span><small class="muted" style="font-size:16px">/{{plan.cap}}</small></div>
+<div class="tile" style="--tc:#6c3bff"><div class="k">New to mail</div><div class="v" data-count="{{plan.new|length}}">0</div><div class="s">applied jobs awaiting outreach</div></div>
+<div class="tile" style="--tc:#ff8a1f"><div class="k">Follow-ups due</div><div class="v" data-count="{{plan.followups|length}}">0</div><div class="s">threads ready for a nudge</div></div>
+<div class="tile" style="--tc:#00b894"><div class="k">Sent today</div><div class="v"><span data-count="{{plan.sent_today}}">0</span><small class="muted" style="font-size:16px">/{{plan.cap}}</small></div>
 <div class="bar"><i data-w="{{ (100 * plan.sent_today / plan.cap) if plan.cap else 0 }}" style="width:0"></i></div></div>
-<div class="tile" style="--tc:var(--brand2)"><div class="k">Mode</div><div class="v" style="font-size:26px;margin-top:8px">{{plan.mode}}</div><div class="s">{{ "sending enabled" if plan.mode=="SEND" else "drafts only" }}</div></div>
+<div class="tile" style="--tc:#ff3d9a"><div class="k">Mode</div><div class="v" style="font-size:26px;margin-top:8px">{{plan.mode}}</div><div class="s">{{ "sending enabled" if plan.mode=="SEND" else "drafts only" }}</div></div>
 </div>
 {% if plan.mode != "SEND" %}<div class="alert">{{ ic("alert") }}<div>Mode is <b>{{plan.mode}}</b>. Drafts are created, but sending is blocked until Config <code>mode</code> is <b>SEND</b>.</div></div>{% endif %}
 <form method="post" action="/create-drafts">
