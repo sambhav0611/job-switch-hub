@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block body %}
+{% if busy %}<div class="card">⏳ In progress: {{busy|length}} (drafting/sending). Refresh in a minute.</div>{% endif %}
+{% if errors %}<div class="card warn"><b>Errors</b>{% for o in errors %}<br>{{o.recruiterName}} · {{o.company}}: {{o.note}}{% endfor %}</div>{% endif %}
+<form method="post" action="/send">
+{% for o in drafted %}<div class="card"><label><input type="checkbox" name="id" value="{{o.outreachId}}" checked>
+<b>{{o.recruiterName}}</b> &lt;{{o.email}}&gt; · {{o.company}} <span class="tag">{{o.templateCode}}</span></label>
+<div><small>Subject:</small> {{o.subject}}</div><pre>{{o.body}}</pre></div>
+{% else %}<p class="muted">No drafts waiting for review.</p>{% endfor %}
+{% if drafted %}<p><button name="action" value="send">Send selected</button>
+<button name="action" value="discard" class="bad">Discard selected</button>
+<a href="https://mail.google.com/mail/u/0/#drafts" target="_blank">Open Gmail drafts</a></p>
+{% if plan.mode != "SEND" %}<p class="warn">Mode is {{plan.mode}}: sends will fail until Config mode = SEND.</p>{% endif %}{% endif %}
+</form>
+{% if queue %}<h3>Queue</h3><div class="card"><table>{% for q in queue %}<tr><td>{{q.action}}</td><td>{{q.outreachId}}</td><td>{{q.status}}</td><td>{{q.result}}</td></tr>{% endfor %}</table></div>{% endif %}
+{% endblock %}

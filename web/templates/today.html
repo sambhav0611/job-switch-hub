@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block body %}
+<div class="card">Mode <b>{{plan.mode}}</b> · sent today <b>{{plan.sent_today}}/{{plan.cap}}</b> · {{plan.today}}
+{% if plan.mode != "SEND" %}<br><span class="warn">Mode is not SEND: drafts are created, but sending is blocked until Config mode = SEND.</span>{% endif %}</div>
+<form method="post" action="/create-drafts">
+<h3>New: jobs you applied to</h3>
+{% for n in plan.new %}<div class="card"><b>{{n.job.title}}</b> @ {{n.job.company}} <a href="{{n.job.url}}" target="_blank">job</a>
+{% for c in n.candidates %}<label><input type="checkbox" name="new" value="{{n.job.jobId}}|{{c.recruiterId}}" {{'checked' if c.recruiterId in n.preselect}}>
+{{c.name or "?"}} <small>{{c.title}} · {{c.email}} · {{c.emailStatus or "unverified"}}</small></label>
+{% else %}<p class="muted">{% if n.no_contacts %}No recruiters saved for this company. Add LinkedIn URLs under Recruiters.
+{% elif n.awaiting_email %}{{n.awaiting_email}} recruiter(s) waiting for email enrichment.{% else %}No eligible recruiters.{% endif %}</p>{% endfor %}
+<label><input type="checkbox" name="skip_{{n.job.jobId}}" value="1"> No mail needed for this job</label></div>
+{% else %}<p class="muted">Nothing new. Mark jobs as Applied from Telegram or the Jobs tab.</p>{% endfor %}
+<h3>Follow-ups due</h3>
+<div class="card">{% for f in plan.followups %}<label><input type="checkbox" name="fu" value="{{f.outreach.outreachId}}" checked>
+{{f.outreach.recruiterName}} · {{f.outreach.company}} <span class="tag">{{f.template}}</span> <small>due {{f.due}} · {{f.outreach.role}}</small></label>
+{% else %}<span class="muted">None due today.</span>{% endfor %}</div>
+{% if plan.cold %}<h3>Cold intros</h3><div class="card">{% for c in plan.cold[:40] %}
+<label><input type="checkbox" name="cold" value="{{c.recruiterId}}" {{'checked' if c.recruiterId in plan.cold_preselect}}>
+{{c.name}} · {{c.company}} <small>{{c.email}}</small></label>{% endfor %}</div>{% endif %}
+<p><button>Create drafts</button> <small>Drafts appear in Gmail within a few minutes; review them on the Drafts tab.</small></p></form>{% endblock %}

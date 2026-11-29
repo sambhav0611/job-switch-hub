@@ -166,27 +166,28 @@ def send_digest(telegram, high, summary, new_companies, problems, now):
     if not (high or summary["new"] or summary["blocked"] or summary["ai_failed"] or problems):
         return  # nothing new: stay quiet
     rule = "━" * 20
-    head = f"🎯 <b>Job scan</b> · {now.strftime('%d %b %H:%M')}\n{rule}\n\n"
-    blocks = []
-    for score, j, sp in sorted(high, key=lambda x: -x[0]):
-        sc = "AI unavailable" if score < 0 else f"{score}/100 {'🔥' if score >= 80 else '⭐'}"
-        blocks.append(f"💼 <b>{esc(j.title)}</b>\n🏢 {esc(j.company)}  📍 {esc(j.location)}\n"
-                      f"🏷 {esc(sp.name)} · 🤖 {sc}\n🔗 <a href=\"{esc(j.url)}\">Apply on LinkedIn</a>\n\n")
+    blocks = [f"🎯 <b>Job scan</b> · {now.strftime('%d %b %H:%M')}\n{rule}\n"
+              f"{len(high)} match{'es' if len(high) != 1 else ''} below, each with Applied / Skip buttons.\n\n" if high else
+              f"🎯 <b>Job scan</b> · {now.strftime('%d %b %H:%M')}\n{rule}\n"]
     if new_companies:
         blocks.append("🆕 <b>New companies (add recruiters):</b> " + ", ".join(esc(c["company"]) for c in new_companies) + "\n\n")
     if problems:
         blocks.append("⚠️ <b>Fix in SearchProfiles:</b>\n" + "\n".join("• " + esc(p) for p in problems) + "\n\n")
     if not high and summary["new"]:
         blocks.append("No matches in your score range this cycle.\n\n")
-    foot = f"{rule}\n"
+    foot = ""
     if summary["low"]:
         foot += f"📄 {summary['low']} outside your score range, saved to the sheet.\n"
     if summary["blocked"]:
         foot += "⚠️ LinkedIn throttled this run; will retry next scan.\n"
     if summary["ai_failed"]:
         foot += "⚠️ AI scoring was unavailable for some jobs.\n"
-    for msg in chunk(blocks + [foot], head):
+    for msg in chunk(blocks + [foot], ""):
         telegram.send(msg)
+    for score, j, sp in sorted(high, key=lambda x: -x[0]):
+        sc = "AI unavailable" if score < 0 else f"{score}/100 {'🔥' if score >= 80 else '⭐'}"
+        telegram.send_job(f"💼 <b>{esc(j.title)}</b>\n🏢 {esc(j.company)}  📍 {esc(j.location)}\n"
+                          f"🏷 {esc(sp.name)} · 🤖 {sc}", j.job_id, j.url)
 
 
 def stamped(msg: str) -> None:

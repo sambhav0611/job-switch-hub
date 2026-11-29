@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block body %}
+<div class="card">Mode <b>{{mode}}</b> · sent today <b>{{sent_today}}/{{cap}}</b></div>
+<div class="card"><b>Worker heartbeats</b><br>Mailer: {{beats.lastMailerAt}}<br>Reply sync: {{beats.lastSyncAt}}<br>Enrichment: {{beats.lastEnrichAt}}</div>
+<div class="card"><b>Outreach by state</b><br>{% for k,v in counts.items() %}<span class="tag">{{k}}: {{v}}</span> {% else %}<span class="muted">none yet</span>{% endfor %}</div>
+{% endblock %}

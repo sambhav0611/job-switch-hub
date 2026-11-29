@@ -47,3 +47,27 @@ set -a; . /etc/jobhub.env; set +a
 .venv/bin/python -m worker.jobhub.pipeline
 ```
 After that cron runs it every 2 hours (log: `~/jobhub-data/pipeline.log`).
+
+## 6. Gmail (drafts + sending), one time
+1. In the same Google Cloud project: **Library -> Gmail API -> Enable**.
+2. **APIs & Services -> OAuth consent screen**: External, add yourself as a **Test user**. (Publish to "In production" later so the token doesn't expire after 7 days; for personal use you can ignore the "unverified app" warning.)
+3. **Credentials -> Create credentials -> OAuth client ID -> Desktop app**. Copy the client ID and secret.
+4. On the VM:
+```bash
+GMAIL_CLIENT_ID=... GMAIL_CLIENT_SECRET=... .venv/bin/python -m worker.jobhub.gmail_auth
+```
+Open the printed URL, approve, your browser then shows an error page at `http://localhost:1/?code=...`. Copy the `code` value from the address bar and paste it back. Put the three printed values (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`) into `/etc/jobhub.env`.
+
+## 7. FullEnrich (optional)
+Put `FULLENRICH_API_KEY` in `/etc/jobhub.env`. Without it, add emails by hand in the Contacts tab.
+
+## 8. Review site on Render (free)
+1. Push the repo to GitHub, then on render.com: **New -> Blueprint** -> pick the repo (it reads `render.yaml`).
+2. Set the env vars it asks for: `GOOGLE_SERVICE_ACCOUNT_JSON` (paste the **whole JSON text**), `SHEET_ID`, `SITE_PASSWORD` (choose a long one).
+3. Open the `onrender.com` URL and log in. The free plan sleeps after 15 min idle, so the first load takes ~30 s.
+Gmail credentials are NOT on Render; only the VM can touch your mailbox.
+
+## 9. Before the first real send
+- **Templates** tab: replace every `[BRACKET]` placeholder (drafts are refused while any remain).
+- **Config** tab: `mode` starts as `DRAFT` (nothing is sent). Switch to `SEND` when you trust the drafts.
+- Re-run `init_sheets` after `git pull` (adds new columns) and `sudo -E bash deploy/oracle/setup.sh` (adds crons and the Telegram button service).

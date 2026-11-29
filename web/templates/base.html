@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job Switch Hub</title>
+<style>
+body{font:15px/1.45 system-ui,sans-serif;margin:0;background:#f5f6f8;color:#1c2230}
+nav{background:#1c2230;padding:10px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+nav a{color:#cfd6e6;text-decoration:none}nav a.on{color:#fff;font-weight:600}nav form{margin-left:auto}
+main{max-width:980px;margin:18px auto;padding:0 14px}
+.card{background:#fff;border-radius:8px;padding:12px 16px;margin:12px 0;box-shadow:0 1px 3px #0001}
+.msg{background:#e7f3ff;border:1px solid #b6d8f7;padding:8px 12px;border-radius:6px}
+button,.btn{background:#2f6df6;color:#fff;border:0;border-radius:6px;padding:7px 14px;cursor:pointer;font-size:14px}
+button.alt{background:#6b7385}button.bad{background:#c0392b}
+label{display:block;margin:3px 0}small,.muted{color:#6b7385}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid #eee;vertical-align:top}
+pre{white-space:pre-wrap;background:#f5f6f8;padding:8px;border-radius:6px;margin:4px 0}
+input[type=text],input[type=password],textarea,select{padding:6px;border:1px solid #ccd;border-radius:6px;width:100%;box-sizing:border-box}
+.tag{font-size:12px;padding:1px 7px;border-radius:10px;background:#e8ecf5}.warn{color:#b9770e}
+</style></head><body>
+{% if request.session.get("ok") %}<nav>
+{% for p,n in [("/","Today"),("/drafts","Drafts"),("/jobs","Jobs"),("/recruiters","Recruiters"),("/status","Status")] %}
+<a href="{{p}}" class="{{'on' if path==p}}">{{n}}</a>{% endfor %}
+<form method="post" action="/logout"><button class="alt">Log out</button></form></nav>{% endif %}
+<main>{% if msg %}<div class="msg">{{msg}}</div>{% endif %}{% block body %}{% endblock %}</main></body></html>

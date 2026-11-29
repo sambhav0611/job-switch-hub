@@ -53,10 +53,13 @@ class FakeGemini:
 
 class FakeTG:
     def __init__(self):
-        self.sent = []
+        self.sent, self.jobs = [], []
 
     def send(self, t):
         self.sent.append(t)
+
+    def send_job(self, text, job_id, url):
+        self.jobs.append((text, job_id, url))
 
 
 def J(i, title="Backend Engineer", company="Acme"):
@@ -84,24 +87,24 @@ def test_run_scores_saves_and_digests():
     out = pipeline.run(s, client, FakeGemini({"1": 90, "2": 40}), tg, NOW, log=lambda *_: None)
     assert out["new"] == 2 and out["high"] == 1 and out["low"] == 1
     assert {r["jobId"]: r["status"] for r in s.read("Jobs")} == {"1": "HIGH", "2": "LOW"}
-    assert "Backend Engineer" in tg.sent[0] and "linkedin.com/jobs/view/1" in tg.sent[0]
+    assert "Backend Engineer" in tg.jobs[0][0] and "linkedin.com/jobs/view/1" in tg.jobs[0][2]
     assert [c["company"] for c in s.read("Discovered Companies")] == ["Acme"]  # discovered, needs recruiters
 
 
 def test_dedup_second_run_is_quiet():
     s, tg = store_with(), FakeTG()
     pipeline.run(s, FakeClient([J("1")]), FakeGemini({"1": 90}), tg, NOW, log=lambda *_: None)
-    tg.sent.clear()
+    tg.sent.clear(); tg.jobs.clear()
     g = FakeGemini()
     out = pipeline.run(s, FakeClient([J("1")]), g, tg, NOW, log=lambda *_: None)
-    assert out["new"] == 0 and g.calls == 0 and tg.sent == []
+    assert out["new"] == 0 and g.calls == 0 and tg.sent == [] and tg.jobs == []
 
 
 def test_ai_failure_still_shows_jobs():
     s, tg = store_with(), FakeTG()
     out = pipeline.run(s, FakeClient([J("1")]), FakeGemini(fail=True), tg, NOW, log=lambda *_: None)
     assert out["ai_failed"] and out["high"] == 1
-    assert "AI unavailable" in tg.sent[0]
+    assert "AI unavailable" in tg.jobs[0][0]
 
 
 def test_block_midway_scores_what_was_fetched():

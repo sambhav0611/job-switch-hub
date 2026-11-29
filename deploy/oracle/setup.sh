@@ -25,6 +25,10 @@ SHEET_ID=
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
 GEMINI_API_KEY=
+GMAIL_CLIENT_ID=
+GMAIL_CLIENT_SECRET=
+GMAIL_REFRESH_TOKEN=
+FULLENRICH_API_KEY=
 ENV
   chown "root:${APP_USER}" "${ENV_FILE}"; chmod 640 "${ENV_FILE}"
   echo "[setup] created ${ENV_FILE}: fill in the values."
@@ -46,7 +50,37 @@ JOBHUB_DATA=${LOG_DIR}
 
 # Scan LinkedIn -> score -> Telegram. flock prevents overlapping runs; skips quietly if secrets are unset.
 15 */2 * * * ${APP_USER} cd ${APP_DIR} && flock -n /tmp/jobhub.lock bash -c 'set -a; . ${ENV_FILE}; set +a; ${PY} -m worker.jobhub.pipeline' >> ${LOG_DIR}/pipeline.log 2>&1
+
+# Mailer: creates drafts / sends what you approved on the site (every 5 min)
+*/5 * * * * ${APP_USER} cd ${APP_DIR} && flock -n /tmp/jobhub-mailer.lock bash -c 'set -a; . ${ENV_FILE}; set +a; ${PY} -m worker.jobhub.mailer' >> ${LOG_DIR}/mailer.log 2>&1
+
+# Reply / bounce / out-of-office sync (hourly)
+25 * * * * ${APP_USER} cd ${APP_DIR} && flock -n /tmp/jobhub-replies.lock bash -c 'set -a; . ${ENV_FILE}; set +a; ${PY} -m worker.jobhub.replies' >> ${LOG_DIR}/replies.log 2>&1
+
+# FullEnrich: find emails for recruiters you added (every 20 min; skips if no API key)
+*/20 * * * * ${APP_USER} cd ${APP_DIR} && flock -n /tmp/jobhub-enrich.lock bash -c 'set -a; . ${ENV_FILE}; set +a; ${PY} -m worker.jobhub.enrich' >> ${LOG_DIR}/enrich.log 2>&1
 CRON
 chmod 644 /etc/cron.d/jobhub
+
+# Telegram Applied/Skip buttons: long-polling service
+cat > /etc/systemd/system/jobhub-tgbot.service <<UNIT
+[Unit]
+Description=jobhub Telegram button handler
+After=network-online.target
+
+[Service]
+User=${APP_USER}
+WorkingDirectory=${APP_DIR}
+EnvironmentFile=${ENV_FILE}
+ExecStart=${PY} -m worker.jobhub.tgbot
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable jobhub-tgbot
+systemctl restart jobhub-tgbot || true
 systemctl enable --now cron
 echo "[setup] done. Check later with: ${PY} -m worker.jobhub.ops.metrics report"

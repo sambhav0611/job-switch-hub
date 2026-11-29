@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block body %}
+<div class="card"><h3>Add recruiters</h3><form method="post" action="/recruiters/add">
+<textarea name="linkedinUrl" rows="3" placeholder="LinkedIn profile URLs, one per line"></textarea>
+<p><input type="text" name="company" placeholder="Company (required)"></p>
+<p><input type="text" name="name" placeholder="Name (optional, single profile)"></p>
+<p><input type="text" name="email" placeholder="Email (optional, skips enrichment)"></p>
+<p><select name="lane"><option value="JOB">For jobs I apply to</option><option value="COLD">Cold outreach list</option></select></p>
+<button>Add</button></form></div>
+<div class="card"><b>{{total}}</b> contacts. Latest:<table>{% for c in contacts %}<tr><td>{{c.name or c.linkedinUrl}}</td><td>{{c.company}}</td>
+<td>{{c.email}}</td><td><span class="tag">{{c.emailStatus or c.enrichStatus or "pending"}}</span></td><td>{{c.lane}}</td></tr>{% endfor %}</table></div>{% endblock %}
