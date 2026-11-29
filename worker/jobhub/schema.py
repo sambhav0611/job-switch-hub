@@ -1,0 +1,22 @@
+"""Google Sheet tabs and headers: single source of truth for the DB layout."""
+
+TABS: dict[str, list[str]] = {
+    "SearchProfiles": ["profile", "active", "geoId", "keywords", "companyFilter", "maxAgeSeconds",
+                       "minScore", "minExp", "maxExp", "lane", "notes"],
+    "Companies": ["company", "linkedinCompanyId", "lane", "active", "timezone", "needsRecruiters",
+                  "aliases", "notes"],
+    "Jobs": ["jobId", "profile", "title", "company", "linkedinCompanyId", "location", "url", "score",
+             "status", "isPriority", "applied", "appliedAt", "foundAt", "notes"],
+    "Contacts": ["recruiterId", "name", "title", "company", "linkedinCompanyId", "linkedinUrl", "email",
+                 "emailStatus", "enrichStatus", "enrichmentId", "isRelevant", "hold", "lane", "addedAt", "notes"],
+    "Outreach": ["outreachId", "recruiterId", "company", "lane", "jobId", "state", "step", "nextDueDate",
+                 "threadId", "subject", "lastSentAt", "endReason"],
+    "MailLog": ["logId", "at", "outreachId", "recruiterId", "jobId", "templateCode", "kind", "email",
+                "threadId", "messageId", "draftId", "delivery", "note"],
+    "Queue": ["queueId", "createdAt", "action", "outreachId", "templateCode", "status", "result", "doneAt"],
+    "Templates": ["templateCode", "lane", "subject", "body", "attachResume", "notes"],
+    "Config": ["setting", "value", "notes"],
+}
+
+# Queue.action values: DRAFT, SEND.  Queue.status: PENDING, DONE, FAILED.
+# Jobs.status: NEW, HIGH, LOW, APPLIED, SKIPPED, EXPIRED.
