@@ -24,3 +24,53 @@ def test_parse_posting_description():
 def test_challenge_detection():
     assert li.is_challenge('<html><head><meta http-equiv="refresh" content="1;url=x" /></head>')
     assert not li.is_challenge((FX / "posting.html").read_text())
+
+
+class FakeResp:
+    def __init__(self, status, text=""):
+        self.status_code, self.text = status, text
+
+    def raise_for_status(self):
+        pass
+
+
+class FakeSession:
+    def __init__(self, resps):
+        self.resps = list(resps)
+        self.calls = 0
+        self.urls = []
+
+    def get(self, url, *a, **k):
+        self.calls += 1
+        self.urls.append(url)
+        return self.resps.pop(0)
+
+
+def _client(resps, **kw):
+    sleeps = []
+    c = li.PoliteClient(FakeSession(resps), sleep=sleeps.append, rand=lambda a, b: a, log=lambda *_: None, **kw)
+    return c, sleeps
+
+
+def test_retries_after_429_then_succeeds():
+    ok = (FX / "search.html").read_text()
+    c, sleeps = _client([FakeResp(429), FakeResp(200, ok)], backoff=(45, 120))
+    assert len(c.search({})) >= 5
+    assert 45 in sleeps and c.blocks == 0
+
+
+def test_circuit_breaker_stops_after_repeated_blocks():
+    c, _ = _client([FakeResp(429)] * 5, backoff=(1, 1, 1, 1), max_blocks=3)
+    try:
+        c.search({})
+        raise AssertionError("should have raised")
+    except li.Blocked as e:
+        assert "giving up" in str(e)
+    assert c.session.calls == 3
+
+
+def test_tracked_link_is_preferred():
+    j = li.Job("1", "t", "c", "l", "https://www.linkedin.com/jobs/view/1", link="https://x/y?trackingId=z")
+    c, _ = _client([FakeResp(200, (FX / "posting.html").read_text())])
+    c.posting(j)
+    assert c.session.urls == ["https://x/y?trackingId=z"]

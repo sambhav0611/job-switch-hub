@@ -1,6 +1,7 @@
 """LinkedIn public (guest) job search: URL building and HTML parsing. No login."""
 from __future__ import annotations
 
+import random
 import re
 import time
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from bs4 import BeautifulSoup
 SEARCH_API = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
 POSTING_API = "https://www.linkedin.com/jobs/view/{job_id}"
 HEADERS = {
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "User-Agent": (
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
         "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
@@ -33,6 +35,7 @@ class Job:
     url: str
     description: str = ""
     company_id: str = ""
+    link: str = ""  # tracked href from the search card; fetched in preference to the bare url
 
 
 def build_search_params(keywords: str, geo_id: str, max_age_seconds: int,
@@ -84,6 +87,7 @@ def parse_search_results(html: str) -> list[Job]:
         if company_link and company_link.get("href"):
             m = re.search(r"/company/([^/?]+)", company_link["href"])
             cid = m.group(1) if m else ""
+        href = link.get("href", "") if link else ""
         jobs.append(Job(
             job_id=job_id,
             title=title.get_text(strip=True),
@@ -91,6 +95,7 @@ def parse_search_results(html: str) -> list[Job]:
             location=loc.get_text(strip=True) if loc else "",
             url=f"https://www.linkedin.com/jobs/view/{job_id}",
             company_id=cid,
+            link=href,
         ))
     return jobs
 
@@ -111,3 +116,50 @@ def fetch_description(session: requests.Session, job_id: str, delay: float = 0) 
     if delay:
         time.sleep(delay)
     return parse_posting(_get(session, POSTING_API.format(job_id=job_id)))
+
+
+class PoliteClient:
+    """Rate-limit-aware wrapper: spaced requests, backoff retries, circuit breaker.
+
+    Every request waits `min_gap`..`max_gap` seconds after the previous one
+    (the n8n flow used a flat 20s per job page). A 429 or challenge page is
+    retried after `backoff` seconds (growing); `max_blocks` consecutive
+    failures raise Blocked so the run stops instead of hammering LinkedIn.
+    """
+
+    def __init__(self, session=None, min_gap=20.0, max_gap=35.0, backoff=(45, 120, 240),
+                 max_blocks=3, sleep=time.sleep, rand=random.uniform, log=print):
+        self.session = session or requests.Session()
+        self.min_gap, self.max_gap = min_gap, max_gap
+        self.backoff, self.max_blocks = backoff, max_blocks
+        self._sleep, self._rand, self._log = sleep, rand, log
+        self._last = None
+        self.blocks = 0
+
+    def _pace(self):
+        if self._last is not None:
+            wait = self._rand(self.min_gap, self.max_gap) - (time.monotonic() - self._last)
+            if wait > 0:
+                self._sleep(wait)
+
+    def _fetch(self, url, params=None):
+        for attempt in range(len(self.backoff) + 1):
+            self._pace()
+            try:
+                text = _get(self.session, url, params)
+                self._last = time.monotonic()
+                self.blocks = 0
+                return text
+            except Blocked as e:
+                self._last = time.monotonic()
+                self.blocks += 1
+                if self.blocks >= self.max_blocks or attempt == len(self.backoff):
+                    raise Blocked(f"{e}; giving up after {self.blocks} consecutive blocks") from e
+                self._log(f"[throttled] {e}; backing off {self.backoff[attempt]}s")
+                self._sleep(self.backoff[attempt])
+
+    def search(self, params: dict) -> list[Job]:
+        return parse_search_results(self._fetch(SEARCH_API, params))
+
+    def posting(self, job: Job) -> dict:
+        return parse_posting(self._fetch(job.link or POSTING_API.format(job_id=job.job_id)))
