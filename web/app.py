@@ -9,7 +9,8 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -19,6 +20,7 @@ from worker.jobhub.store import SheetStore
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=str(HERE / "templates"))
 app = FastAPI()
+app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 app.add_middleware(SessionMiddleware, secret_key=os.environ.get("SESSION_SECRET") or uuid.uuid4().hex,
                    max_age=7 * 86400, https_only=bool(os.environ.get("RENDER")), same_site="lax")
 
@@ -188,10 +190,13 @@ def mark_job(request: Request, jobId: str = Form(...), to: str = Form(...), back
     stamp = datetime.now(bizdays.IST).strftime("%Y-%m-%d %H:%M:%S")
     upd = {"APPLIED": {"status": "APPLIED", "applied": "Y", "appliedAt": stamp},
            "SKIPPED": {"status": "SKIPPED", "mailStatus": "SKIPPED"},
-           "HIGH": {"status": "HIGH", "applied": "", "appliedAt": "", "mailStatus": ""}}.get(to)
+           "HIGH": {"status": "HIGH", "applied": "", "appliedAt": "", "mailStatus": ""},
+           "LOW": {"status": "LOW", "applied": "", "appliedAt": "", "mailStatus": ""}}.get(to)
     if upd is None:
         return back("/jobs", "Unknown action")
     get_store().update_rows("Jobs", "jobId", {jobId: upd})
+    if request.headers.get("x-fetch"):
+        return JSONResponse({"ok": True, "status": upd["status"]})
     return RedirectResponse(back_to if back_to.startswith("/jobs") else "/jobs", status_code=303)
 
 
@@ -200,6 +205,8 @@ def job_note(request: Request, jobId: str = Form(...), notes: str = Form(""), ba
     if not authed(request):
         return RedirectResponse("/login", status_code=303)
     get_store().update_rows("Jobs", "jobId", {jobId: {"notes": notes.strip()}})
+    if request.headers.get("x-fetch"):
+        return JSONResponse({"ok": True})
     return RedirectResponse(back_to if back_to.startswith("/jobs") else "/jobs", status_code=303)
 
 

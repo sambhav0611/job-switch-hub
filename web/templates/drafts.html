@@ -1,15 +1,21 @@
 {% extends "base.html" %}{% block body %}
-{% if busy %}<div class="card">⏳ In progress: {{busy|length}} (drafting/sending). Refresh in a minute.</div>{% endif %}
-{% if errors %}<div class="card warn"><b>Errors</b>{% for o in errors %}<br>{{o.recruiterName}} · {{o.company}}: {{o.note}}{% endfor %}</div>{% endif %}
+<h1>Drafts</h1><p class="sub">Review what the worker prepared, then send or discard.</p>
+{% if busy %}<div class="alert">{{ ic("status") }}<div><b>{{busy|length}}</b> in progress (drafting or sending). Refresh in a minute.</div></div>{% endif %}
+{% if errors %}<div class="alert" style="border-color:rgba(240,62,62,.4);background:rgba(240,62,62,.08)">{{ ic("alert") }}<div><b>Errors</b>{% for o in errors %}<br>{{o.recruiterName}} · {{o.company}}: {{o.note}}{% endfor %}</div></div>{% endif %}
+{% if plan.mode != "SEND" and drafted %}<div class="alert">{{ ic("alert") }}<div>Mode is <b>{{plan.mode}}</b>: sends will not go out until Config <code>mode</code> is <b>SEND</b>.</div></div>{% endif %}
 <form method="post" action="/send">
-{% for o in drafted %}<div class="card"><label><input type="checkbox" name="id" value="{{o.outreachId}}" checked>
-<b>{{o.recruiterName}}</b> &lt;{{o.email}}&gt; · {{o.company}} <span class="tag">{{o.templateCode}}</span></label>
-<div><small>Subject:</small> {{o.subject}}</div><pre>{{o.body}}</pre></div>
-{% else %}<p class="muted">No drafts waiting for review.</p>{% endfor %}
-{% if drafted %}<p><button name="action" value="send">Send selected</button>
-<button name="action" value="discard" class="bad">Discard selected</button>
-<a href="https://mail.google.com/mail/u/0/#drafts" target="_blank">Open Gmail drafts</a></p>
-{% if plan.mode != "SEND" %}<p class="warn">Mode is {{plan.mode}}: sends will fail until Config mode = SEND.</p>{% endif %}{% endif %}
+{% if drafted %}<label class="check"><input type="checkbox" data-all checked> Select all ({{drafted|length}})</label>{% endif %}
+{% for o in drafted %}<div class="card hover"><div class="job" style="grid-template-columns:auto 1fr auto">
+<div class="avatar" data-avatar="{{o.company}}"></div>
+<div><label class="chip" style="display:block"><input type="checkbox" data-pick name="id" value="{{o.outreachId}}" checked><span style="border:0;padding:0;background:none"><div class="title">{{o.recruiterName}} <small class="muted">&lt;{{o.email}}&gt;</small></div></span></label>
+<div class="meta"><span>{{o.company}}</span><i class="tag">{{o.templateCode}}</i><span>{{o.subject}}</span></div></div>
+<button type="button" class="ghost sm" data-toggle>Preview <span class="chev">{{ ic("chev") }}</span></button></div>
+<pre class="body">{{o.body}}</pre></div>
+{% else %}<div class="card empty">{{ ic("drafts") }}<div>No drafts waiting for review.</div></div>{% endfor %}
+{% if drafted %}<div class="dock"><div><b data-picked>0</b> <span class="muted">selected</span></div>
+<a class="btn ghost sm" href="https://mail.google.com/mail/u/0/#drafts" target="_blank">Gmail {{ ic("ext") }}</a>
+<button name="action" value="discard" class="bad" data-needs-pick>Discard</button>
+<button name="action" value="send" class="ok" data-needs-pick>{{ ic("send") }} Send</button></div>{% endif %}
 </form>
-{% if queue %}<h3>Queue</h3><div class="card"><table>{% for q in queue %}<tr><td>{{q.action}}</td><td>{{q.outreachId}}</td><td>{{q.status}}</td><td>{{q.result}}</td></tr>{% endfor %}</table></div>{% endif %}
+{% if queue %}<h2>Queue</h2><table class="t"><tbody>{% for q in queue %}<tr><td>{{q.action}}</td><td class="muted">{{q.outreachId}}</td><td><i class="tag {{q.status}}">{{q.status}}</i></td><td class="muted">{{q.result}}</td></tr>{% endfor %}</tbody></table>{% endif %}
 {% endblock %}

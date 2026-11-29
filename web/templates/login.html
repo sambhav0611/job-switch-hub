@@ -1,4 +1,6 @@
-{% extends "base.html" %}{% block body %}
-<div class="card" style="max-width:340px;margin:60px auto"><h3>Job Switch Hub</h3>
+{% extends "base.html" %}{% block content %}
+<div class="login"><i class="blob a"></i><i class="blob b"></i>
+<div class="box"><a class="logo"><b>{{ ic("send") }}</b><span>Job Switch Hub</span></a>
+<p>Your job hunt, on autopilot.</p>
 <form method="post" action="/login"><input type="password" name="password" placeholder="Password" autofocus>
-<p><button>Log in</button></p></form></div>{% endblock %}
+<button style="width:100%;padding:12px">Unlock</button></form></div></div>{% endblock %}

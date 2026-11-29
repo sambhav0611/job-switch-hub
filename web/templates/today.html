@@ -1,20 +1,30 @@
 {% extends "base.html" %}{% block body %}
-<div class="card">Mode <b>{{plan.mode}}</b> · sent today <b>{{plan.sent_today}}/{{plan.cap}}</b> · {{plan.today}}
-{% if plan.mode != "SEND" %}<br><span class="warn">Mode is not SEND: drafts are created, but sending is blocked until Config mode = SEND.</span>{% endif %}</div>
+<h1>Today</h1><p class="sub">{{plan.today}} · review who to mail, then create drafts.</p>
+<div class="tiles">
+<div class="tile" style="--tc:var(--brand)"><div class="k">New to mail</div><div class="v" data-count="{{plan.new|length}}">0</div><div class="s">applied jobs awaiting outreach</div></div>
+<div class="tile" style="--tc:var(--warn)"><div class="k">Follow-ups due</div><div class="v" data-count="{{plan.followups|length}}">0</div><div class="s">threads ready for a nudge</div></div>
+<div class="tile" style="--tc:var(--ok)"><div class="k">Sent today</div><div class="v"><span data-count="{{plan.sent_today}}">0</span><small class="muted" style="font-size:16px">/{{plan.cap}}</small></div>
+<div class="bar"><i data-w="{{ (100 * plan.sent_today / plan.cap) if plan.cap else 0 }}" style="width:0"></i></div></div>
+<div class="tile" style="--tc:var(--brand2)"><div class="k">Mode</div><div class="v" style="font-size:26px;margin-top:8px">{{plan.mode}}</div><div class="s">{{ "sending enabled" if plan.mode=="SEND" else "drafts only" }}</div></div>
+</div>
+{% if plan.mode != "SEND" %}<div class="alert">{{ ic("alert") }}<div>Mode is <b>{{plan.mode}}</b>. Drafts are created, but sending is blocked until Config <code>mode</code> is <b>SEND</b>.</div></div>{% endif %}
 <form method="post" action="/create-drafts">
-<h3>New: jobs you applied to</h3>
-{% for n in plan.new %}<div class="card"><b>{{n.job.title}}</b> @ {{n.job.company}} <a href="{{n.job.url}}" target="_blank">job</a>
-{% for c in n.candidates %}<label><input type="checkbox" name="new" value="{{n.job.jobId}}|{{c.recruiterId}}" {{'checked' if c.recruiterId in n.preselect}}>
-{{c.name or "?"}} <small>{{c.title}} · {{c.email}} · {{c.emailStatus or "unverified"}}</small></label>
-{% else %}<p class="muted">{% if n.no_contacts %}No recruiters saved for this company. Add LinkedIn URLs under Recruiters.
-{% elif n.awaiting_email %}{{n.awaiting_email}} recruiter(s) waiting for email enrichment.{% else %}No eligible recruiters.{% endif %}</p>{% endfor %}
-<label><input type="checkbox" name="skip_{{n.job.jobId}}" value="1"> No mail needed for this job</label></div>
-{% else %}<p class="muted">Nothing new. Mark jobs as Applied from Telegram or the Jobs tab.</p>{% endfor %}
-<h3>Follow-ups due</h3>
-<div class="card">{% for f in plan.followups %}<label><input type="checkbox" name="fu" value="{{f.outreach.outreachId}}" checked>
-{{f.outreach.recruiterName}} · {{f.outreach.company}} <span class="tag">{{f.template}}</span> <small>due {{f.due}} · {{f.outreach.role}}</small></label>
-{% else %}<span class="muted">None due today.</span>{% endfor %}</div>
-{% if plan.cold %}<h3>Cold intros</h3><div class="card">{% for c in plan.cold[:40] %}
-<label><input type="checkbox" name="cold" value="{{c.recruiterId}}" {{'checked' if c.recruiterId in plan.cold_preselect}}>
-{{c.name}} · {{c.company}} <small>{{c.email}}</small></label>{% endfor %}</div>{% endif %}
-<p><button>Create drafts</button> <small>Drafts appear in Gmail within a few minutes; review them on the Drafts tab.</small></p></form>{% endblock %}
+<h2>New: jobs you applied to <span class="pill-count">{{plan.new|length}}</span></h2>
+{% for n in plan.new %}<div class="card hover"><div class="job" style="grid-template-columns:auto 1fr">
+<div class="avatar" data-avatar="{{n.job.company}}"></div>
+<div><div class="title">{{n.job.title}}</div><div class="meta"><span>{{n.job.company}}</span><a href="{{n.job.url}}" target="_blank">{{ ic("ext") }} job</a></div></div></div>
+{% if n.candidates %}<div class="chips">{% for c in n.candidates %}<label class="chip"><input type="checkbox" data-pick name="new" value="{{n.job.jobId}}|{{c.recruiterId}}" {{'checked' if c.recruiterId in n.preselect}}>
+<span><div>{{c.name or "Recruiter"}}<small>{{c.title or c.email}} <i class="tag {{c.emailStatus}}">{{c.emailStatus or "unverified"}}</i></small></div></span></label>{% endfor %}</div>
+{% else %}<p class="muted" style="margin:12px 0 0">{% if n.no_contacts %}No recruiters saved for this company. <a href="/recruiters">Add LinkedIn URLs →</a>
+{% elif n.awaiting_email %}{{n.awaiting_email}} recruiter(s) waiting for email enrichment.{% else %}No eligible recruiters.{% endif %}</p>{% endif %}
+<label class="check"><input type="checkbox" name="skip_{{n.job.jobId}}" value="1"> No mail needed for this job</label></div>
+{% else %}<div class="card empty">{{ ic("inbox") }}<div>Nothing new. Mark jobs as Applied from Telegram or the Jobs page.</div></div>{% endfor %}
+<h2>Follow-ups due <span class="pill-count">{{plan.followups|length}}</span></h2>
+{% if plan.followups %}<div class="card"><div class="chips">{% for f in plan.followups %}<label class="chip"><input type="checkbox" data-pick name="fu" value="{{f.outreach.outreachId}}" checked>
+<span><div>{{f.outreach.recruiterName}} · {{f.outreach.company}}<small><i class="tag">{{f.template}}</i> due {{f.due}} · {{f.outreach.role}}</small></div></span></label>{% endfor %}</div></div>
+{% else %}<div class="card empty" style="padding:24px">All caught up. 🎉</div>{% endif %}
+{% if plan.cold %}<h2>Cold intros <span class="pill-count">{{plan.cold|length}}</span></h2><div class="card"><div class="chips">{% for c in plan.cold[:40] %}
+<label class="chip"><input type="checkbox" data-pick name="cold" value="{{c.recruiterId}}" {{'checked' if c.recruiterId in plan.cold_preselect}}>
+<span><div>{{c.name}} · {{c.company}}<small>{{c.email}}</small></div></span></label>{% endfor %}</div></div>{% endif %}
+<div class="dock"><div><b data-picked>0</b> <span class="muted">mails selected</span></div><button data-needs-pick>{{ ic("drafts") }} Create drafts</button></div>
+</form>{% endblock %}

@@ -1,29 +1,29 @@
-{% extends "base.html" %}{% block body %}
-<div class="card" style="padding:8px 12px">
-{% for v,label in views %}<a href="/jobs?view={{v}}&sort={{sort}}" class="btn {{'' if v==view else 'alt'}}" style="text-decoration:none;display:inline-block;margin:2px">{{label}} · {{counts[v]}}</a>{% endfor %}
-<form method="get" action="/jobs" style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
-<input type="hidden" name="view" value="{{view}}">
-<input type="text" name="q" value="{{q}}" placeholder="Search title, company, location, notes" style="flex:2;min-width:180px">
-<select name="profile" style="flex:1;min-width:120px"><option value="">All searches</option>{% for pr in profiles %}<option {{'selected' if pr==profile}}>{{pr}}</option>{% endfor %}</select>
-<select name="sort" style="flex:1;min-width:120px"><option value="found" {{'selected' if sort=='found'}}>Newest first</option><option value="score" {{'selected' if sort=='score'}}>Highest score</option></select>
-<button>Filter</button></form></div>
+{% extends "base.html" %}{% block bodyattrs %}data-view="{{view}}"{% endblock %}{% block body %}
+<h1>Jobs</h1><p class="sub">Everything the scanner found. Act on it right here.</p>
+<div class="seg">{% for v,label in views %}<a data-v="{{v}}" href="/jobs?view={{v}}&sort={{sort}}" class="{{'on' if v==view}}">{{label}} <em>{{counts[v]}}</em></a>{% endfor %}</div>
+<form method="get" action="/jobs" class="toolbar"><input type="hidden" name="view" value="{{view}}">
+<div class="search">{{ ic("search") }}<input id="q" type="text" name="q" value="{{q}}" placeholder="Search title, company, location, notes"><kbd>/</kbd></div>
+<select name="profile" onchange="this.form.submit()"><option value="">All searches</option>{% for pr in profiles %}<option {{'selected' if pr==profile}}>{{pr}}</option>{% endfor %}</select>
+<select name="sort" onchange="this.form.submit()"><option value="found" {{'selected' if sort=='found'}}>Newest first</option><option value="score" {{'selected' if sort=='score'}}>Highest score</option></select>
+<button>Filter</button></form>
 {% set here = "/jobs?view=" ~ view ~ "&q=" ~ q|urlencode ~ "&profile=" ~ profile|urlencode ~ "&sort=" ~ sort ~ "&p=" ~ p %}
-<p class="muted">{{total}} jobs</p>
-{% for j in jobs %}<div class="card">
-<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
-<div><b>{{j.title}}</b> @ {{j.company}}<br><small>{{j.location}} · {{j.profile}} · found {{j.foundAt}}</small></div>
-<div style="text-align:right"><span class="tag">{{j.status}}</span> <span class="tag">score {{j.score or "-"}}</span>
-{% if j.appliedAt %}<br><small>applied {{j.appliedAt}}</small>{% endif %}</div></div>
-<div style="margin:6px 0">{% if mail.get(j.jobId|string) %}📧 {% for st in mail[j.jobId|string] %}<span class="tag">{{st}}</span> {% endfor %}
-{% elif j.mailStatus %}<span class="tag">mail: {{j.mailStatus}}</span>{% elif j.status == "APPLIED" %}<span class="tag warn">mail pending (see Today)</span>{% endif %}</div>
-<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-<a class="btn" href="{{j.url}}" target="_blank" style="text-decoration:none">Open job</a>
-{% for to,label,cls in [("APPLIED","Applied",""),("SKIPPED","Skip","alt"),("HIGH","Move to New","alt")] if to != j.status %}
-<form method="post" action="/jobs/mark"><input type="hidden" name="jobId" value="{{j.jobId}}"><input type="hidden" name="back_to" value="{{here}}">
-<button name="to" value="{{to}}" class="{{cls}}">{{label}}</button></form>{% endfor %}
-<form method="post" action="/jobs/note" style="display:flex;gap:4px;flex:1;min-width:200px"><input type="hidden" name="jobId" value="{{j.jobId}}"><input type="hidden" name="back_to" value="{{here}}">
-<input type="text" name="notes" value="{{j.notes}}" placeholder="Note"><button class="alt">Save</button></form></div></div>
-{% else %}<p class="muted">Nothing here.</p>{% endfor %}
-{% if pages > 1 %}<p>{% if p > 1 %}<a href="/jobs?view={{view}}&q={{q|urlencode}}&profile={{profile|urlencode}}&sort={{sort}}&p={{p-1}}">← Prev</a>{% endif %}
- page {{p}}/{{pages}} {% if p < pages %}<a href="/jobs?view={{view}}&q={{q|urlencode}}&profile={{profile|urlencode}}&sort={{sort}}&p={{p+1}}">Next →</a>{% endif %}</p>{% endif %}
+<p class="muted" style="margin:4px 2px">{{total}} jobs</p>
+{% for j in jobs %}{% set sc = ((j.get("score") or 0)|float(0)) %}
+<div class="card hover" data-status="{{j.status}}" data-title="{{j.title}}">
+<div class="job"><div class="avatar" data-avatar="{{j.company}}"></div>
+<div><div class="title">{{j.title}}</div><div class="meta"><span><b>{{j.company}}</b></span><span>{{j.location}}</span><span>{{j.profile}}</span><span>found {{j.foundAt}}</span>{% if j.appliedAt %}<span>applied {{j.appliedAt}}</span>{% endif %}</div>
+<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><i class="tag {{j.status}}">{{j.status}}</i>
+{% if mail.get(j.jobId|string) %}{% for st in mail[j.jobId|string] %}<i class="tag {{st}}">✉ {{st}}</i>{% endfor %}
+{% elif j.mailStatus %}<i class="tag {{j.mailStatus}}">mail {{j.mailStatus}}</i>{% elif j.status == "APPLIED" %}<i class="tag PENDING">mail pending</i>{% endif %}</div></div>
+<div class="ring {{'' if sc>=80 else 'mid' if sc>=60 else 'low'}}" style="--p:{{sc}}" title="Match score"><span>{{ j.get("score") or "–" }}</span></div></div>
+<div class="actions"><a class="btn sm" href="{{j.url}}" target="_blank">Open job {{ ic("ext") }}</a>
+{% for to,label,cls in [("APPLIED","✓ Applied","ok"),("SKIPPED","Skip","ghost"),("HIGH","Move to New","ghost")] if to != j.status %}
+<form method="post" action="/jobs/mark" data-ajax><input type="hidden" name="jobId" value="{{j.jobId}}"><input type="hidden" name="back_to" value="{{here}}">
+<button name="to" value="{{to}}" class="sm {{cls}}">{{label}}</button></form>{% endfor %}
+<form method="post" action="/jobs/note" data-ajax class="note"><input type="hidden" name="jobId" value="{{j.jobId}}"><input type="text" name="notes" value="{{j.notes}}" placeholder="Add a note…"><button class="sm ghost">Save</button></form></div></div>
+{% else %}<div class="card empty">{{ ic("inbox") }}<div>Nothing here yet.</div></div>{% endfor %}
+{% if pages > 1 %}<div style="display:flex;gap:10px;justify-content:center;align-items:center;margin-top:18px">
+{% if p > 1 %}<a class="btn ghost sm" href="/jobs?view={{view}}&q={{q|urlencode}}&profile={{profile|urlencode}}&sort={{sort}}&p={{p-1}}">← Prev</a>{% endif %}
+<span class="muted">page {{p}} / {{pages}}</span>
+{% if p < pages %}<a class="btn ghost sm" href="/jobs?view={{view}}&q={{q|urlencode}}&profile={{profile|urlencode}}&sort={{sort}}&p={{p+1}}">Next →</a>{% endif %}</div>{% endif %}
 {% endblock %}

@@ -34,6 +34,11 @@ ENV
   echo "[setup] created ${ENV_FILE}: fill in the values."
 fi
 
+# Add any new keys to an existing env file without touching existing values
+for key in GMAIL_CLIENT_ID GMAIL_CLIENT_SECRET GMAIL_REFRESH_TOKEN FULLENRICH_API_KEY; do
+  grep -q "^${key}=" "${ENV_FILE}" || echo "${key}=" >> "${ENV_FILE}"
+done
+
 PY="${APP_DIR}/.venv/bin/python"
 cat > /etc/cron.d/jobhub <<CRON
 SHELL=/bin/bash

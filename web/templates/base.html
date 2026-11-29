@@ -1,22 +1,35 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Job Switch Hub</title>
-<style>
-body{font:15px/1.45 system-ui,sans-serif;margin:0;background:#f5f6f8;color:#1c2230}
-nav{background:#1c2230;padding:10px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-nav a{color:#cfd6e6;text-decoration:none}nav a.on{color:#fff;font-weight:600}nav form{margin-left:auto}
-main{max-width:980px;margin:18px auto;padding:0 14px}
-.card{background:#fff;border-radius:8px;padding:12px 16px;margin:12px 0;box-shadow:0 1px 3px #0001}
-.msg{background:#e7f3ff;border:1px solid #b6d8f7;padding:8px 12px;border-radius:6px}
-button,.btn{background:#2f6df6;color:#fff;border:0;border-radius:6px;padding:7px 14px;cursor:pointer;font-size:14px}
-button.alt{background:#6b7385}button.bad{background:#c0392b}
-label{display:block;margin:3px 0}small,.muted{color:#6b7385}
-table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid #eee;vertical-align:top}
-pre{white-space:pre-wrap;background:#f5f6f8;padding:8px;border-radius:6px;margin:4px 0}
-input[type=text],input[type=password],textarea,select{padding:6px;border:1px solid #ccd;border-radius:6px;width:100%;box-sizing:border-box}
-.tag{font-size:12px;padding:1px 7px;border-radius:10px;background:#e8ecf5}.warn{color:#b9770e}
-</style></head><body>
-{% if request.session.get("ok") %}<nav>
-{% for p,n in [("/","Today"),("/drafts","Drafts"),("/jobs","Jobs"),("/recruiters","Recruiters"),("/status","Status")] %}
-<a href="{{p}}" class="{{'on' if path==p}}">{{n}}</a>{% endfor %}
-<form method="post" action="/logout"><button class="alt">Log out</button></form></nav>{% endif %}
-<main>{% if msg %}<div class="msg">{{msg}}</div>{% endif %}{% block body %}{% endblock %}</main></body></html>
+{% macro ic(n) -%}
+{%- set d = {
+"today":'<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/>',
+"drafts":'<path d="M4 4h16v13H8l-4 4z"/><path d="M8 9h8M8 13h5"/>',
+"jobs":'<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/>',
+"people":'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14.4c2 .7 3.5 2.5 3.5 5.6"/>',
+"status":'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+"search":'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+"moon":'<path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/>',
+"out":'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>',
+"chev":'<path d="M6 9l6 6 6-6"/>',
+"alert":'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
+"inbox":'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 01-2 2H4a2 2 0 01-2-2v-6z"/>',
+"ext":'<path d="M14 3h7v7M10 14L21 3M18 14v5a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h5"/>',
+"send":'<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>'} -%}
+<svg class="i" viewBox="0 0 24 24">{{ d[n]|safe }}</svg>
+{%- endmacro %}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job Switch Hub</title><meta name="theme-color" content="#5b6cff">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css">
+<script>document.documentElement.dataset.theme=localStorage.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light")</script>
+</head><body {% block bodyattrs %}{% endblock %}>
+{% if request.session.get("ok") %}
+<header class="nav"><div class="nav-in">
+<a class="logo" href="/"><b>{{ ic("send") }}</b><span>Job Switch Hub</span></a>
+<nav class="links">
+{% for p,n,i in [("/","Today","today"),("/drafts","Drafts","drafts"),("/jobs","Jobs","jobs"),("/recruiters","People","people"),("/status","Status","status")] %}
+<a href="{{p}}" class="{{'on' if path==p}}">{{ ic(i) }}<span>{{n}}</span></a>{% endfor %}</nav>
+<div class="nav-r"><button class="icon-btn" id="theme" title="Toggle theme" style="padding:0;background:var(--surface);color:var(--text);box-shadow:none">{{ ic("moon") }}</button>
+<form method="post" action="/logout"><button class="icon-btn" title="Log out" style="padding:0;background:var(--surface);color:var(--text);box-shadow:none">{{ ic("out") }}</button></form></div>
+</div></header>{% endif %}
+{% block content %}<main>{% block body %}{% endblock %}</main>{% endblock %}
+<div id="toasts"></div>{% if msg %}<noscript><div class="alert">{{msg}}</div></noscript><div hidden>{{msg}}</div>{% endif %}<script src="/static/app.js" defer></script></body></html>
