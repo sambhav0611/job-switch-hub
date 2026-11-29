@@ -75,3 +75,24 @@ def test_tracked_link_is_preferred():
     c, _ = _client([FakeResp(200, (FX / "posting.html").read_text())])
     c.posting(j)
     assert c.session.urls == ["https://x/y?trackingId=z"]
+
+
+def test_polite_client_logs_context_gaps_and_summary(monkeypatch):
+    import requests
+    from worker.jobhub import linkedin as li
+
+    seq = iter(["blocked", "ok"])
+
+    def fake_get(session, url, params=None):
+        if next(seq) == "blocked":
+            raise li.Blocked("HTTP 429 from LinkedIn")
+        return "<html></html>"
+
+    monkeypatch.setattr(li, "_get", fake_get)
+    logs = []
+    c = li.PoliteClient(session=requests.Session(), sleep=lambda *_: None, rand=lambda a, b: a, log=logs.append)
+    c.ctx = "India / group 1/2 / page 2"
+    c.search({})
+    assert any("[blocked] search [India / group 1/2 / page 2]" in m and "first request" in m for m in logs)
+    assert any("[backoff]" in m for m in logs) and any(m.startswith("[ok] search") and "retry 1" in m for m in logs)
+    assert "search: 1 ok, 1 blocked" in c.summary()

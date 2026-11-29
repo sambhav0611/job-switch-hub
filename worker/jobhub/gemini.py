@@ -44,6 +44,9 @@ def parse_scores(text: str) -> dict[str, int]:
     return out
 
 
+FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-flash-lite"]
+
+
 class Gemini:
     def __init__(self, api_key: str, model: str = "gemini-2.5-flash", session=None, sleep=time.sleep):
         self.key, self.model = api_key, model
@@ -57,17 +60,25 @@ class Gemini:
         return scores
 
     def _call(self, prompt: str) -> dict[str, int]:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
         body = {"contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0}}
-        for attempt, wait in enumerate((0, 20, 60)):
-            if wait:
-                self._sleep(wait)
-            r = self.session.post(url, params={"key": self.key}, json=body, timeout=90)
-            if r.status_code in (429, 500, 503):
-                continue
-            r.raise_for_status()
-            data = r.json()
-            text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
-            return parse_scores(text)
-        raise RuntimeError("Gemini unavailable (rate limited or overloaded)")
+        models = [self.model] + [m for m in FALLBACK_MODELS if m != self.model]
+        for model in models:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            for wait in (0, 20, 60):
+                if wait:
+                    self._sleep(wait)
+                r = self.session.post(url, headers={"x-goog-api-key": self.key}, json=body, timeout=90)
+                if r.status_code in (429, 500, 503):
+                    continue
+                if r.status_code == 404:
+                    break  # this model isn't available to the key: try the next one
+                if not r.ok:
+                    raise RuntimeError(f"Gemini HTTP {r.status_code} ({model}): {r.text[:200]}")
+                data = r.json()
+                text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+                self.model = model
+                return parse_scores(text)
+            else:
+                raise RuntimeError("Gemini unavailable (rate limited or overloaded)")
+        raise RuntimeError("Gemini: no usable model found (tried " + ", ".join(models) + "); set GEMINI_MODEL")

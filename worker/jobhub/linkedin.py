@@ -136,31 +136,63 @@ class PoliteClient:
         self._sleep, self._rand, self._log = sleep, rand, log
         self._last = None
         self.blocks = 0
+        self.ctx = ""
+        self.stats: dict = {}
 
     def _pace(self):
-        if self._last is not None:
-            wait = self._rand(self.min_gap, self.max_gap) - (time.monotonic() - self._last)
-            if wait > 0:
-                self._sleep(wait)
+        """Wait out the gap; return the real seconds since the previous request."""
+        if self._last is None:
+            return None
+        since = time.monotonic() - self._last
+        wait = self._rand(self.min_gap, self.max_gap) - since
+        if wait > 0:
+            self._sleep(wait)
+            since += wait
+        return since
 
-    def _fetch(self, url, params=None):
+    def _fetch(self, url, params=None, kind="request"):
+        label = f"{kind} [{self.ctx}]" if self.ctx else kind
         for attempt in range(len(self.backoff) + 1):
-            self._pace()
+            gap = self._pace()
+            gap_txt = "first request" if gap is None else f"{gap:.0f}s after previous"
+            t0 = time.monotonic()
             try:
                 text = _get(self.session, url, params)
                 self._last = time.monotonic()
                 self.blocks = 0
+                self._record(kind, True)
+                self._log(f"[ok] {label} {self._last - t0:.1f}s, {gap_txt}" + (f", retry {attempt}" if attempt else ""))
                 return text
             except Blocked as e:
                 self._last = time.monotonic()
                 self.blocks += 1
+                self._record(kind, False, gap)
+                self._log(f"[blocked] {label} {e} after {self._last - t0:.1f}s, {gap_txt}, "
+                          f"consecutive blocks {self.blocks}/{self.max_blocks}")
                 if self.blocks >= self.max_blocks or attempt == len(self.backoff):
-                    raise Blocked(f"{e}; giving up after {self.blocks} consecutive blocks") from e
-                self._log(f"[throttled] {e}; backing off {self.backoff[attempt]}s")
+                    raise Blocked(f"{kind} [{self.ctx}] {e}; giving up after {self.blocks} consecutive blocks") from e
+                self._log(f"[backoff] {label} waiting {self.backoff[attempt]}s before retry {attempt + 1}")
                 self._sleep(self.backoff[attempt])
 
+    def _record(self, kind, ok, gap=None):
+        st = self.stats.setdefault(kind, {"ok": 0, "blocked": 0, "blocked_gaps": []})
+        st["ok" if ok else "blocked"] += 1
+        if not ok and gap is not None:
+            st["blocked_gaps"].append(round(gap))
+
+    def summary(self) -> str:
+        if not self.stats:
+            return "no LinkedIn requests made"
+        parts = []
+        for kind, st in self.stats.items():
+            txt = f"{kind}: {st['ok']} ok, {st['blocked']} blocked"
+            if st["blocked_gaps"]:
+                txt += f" (gaps before blocks: {st['blocked_gaps']}s)"
+            parts.append(txt)
+        return "; ".join(parts)
+
     def search(self, params: dict) -> list[Job]:
-        return parse_search_results(self._fetch(SEARCH_API, params))
+        return parse_search_results(self._fetch(SEARCH_API, params, "search"))
 
     def posting(self, job: Job) -> dict:
-        return parse_posting(self._fetch(job.link or POSTING_API.format(job_id=job.job_id)))
+        return parse_posting(self._fetch(job.link or POSTING_API.format(job_id=job.job_id), None, "job-page"))

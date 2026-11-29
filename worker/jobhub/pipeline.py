@@ -28,14 +28,18 @@ def num(v, default):
         return default
 
 
-def collect(client, sp: Spec, ids: list[str], seen: set[str], limit: int, pages: int = 2) -> list[li.Job]:
+def collect(client, sp: Spec, ids: list[str], seen: set[str], limit: int, pages: int = 2, log=print) -> list[li.Job]:
     """New, title-matching jobs for one search (descriptions not fetched yet)."""
     found: list[li.Job] = []
-    for group in (list(chunks(ids, 40)) or [None]):
+    groups = list(chunks(ids, 40)) or [None]
+    ngroups = len(groups)
+    for gi, group in enumerate(groups, 1):
         for page in range(pages):
             params = li.build_search_params(sp.keywords, sp.location, sp.posted_seconds, group,
                                             start=page * 10, job_types=sp.job_types, geo_id=sp.geo_id)
+            client.ctx = f"{sp.name} / companies group {gi}/{ngroups} / page {page + 1}"
             batch = client.search(params)
+            log(f"    -> {len(batch)} jobs on this page")
             if not batch:
                 break
             for j in batch:
@@ -100,19 +104,25 @@ def run(store, client, gemini, telegram, now: datetime | None = None, log=print,
                 continue
         fresh: list[li.Job] = []
         blocked = False
+        log(f"[{sp.name}] searching: keywords='{sp.keywords}' location='{sp.location}' companies={len(ids) or 'any'}")
         try:
-            for j in collect(client, sp, ids, seen, max_new):
+            for j in collect(client, sp, ids, seen, max_new, log=log):
                 if len(fresh) >= max_new:
                     break
+                client.ctx = f"{sp.name} / job {j.job_id} '{j.title[:40]}' @ {j.company}"
                 d = client.posting(j)
                 seen.add(j.job_id)
                 if d["closed"]:
+                    log(f"    skip {j.job_id}: posting closed")
                     continue
                 j.description = d["description"]
                 if filters.experience_ok(j.description, sp.min_exp, sp.max_exp):
                     fresh.append(j)
+                    log(f"    keep {j.job_id}: {j.title} @ {j.company} ({len(fresh)}/{max_new})")
+                else:
+                    log(f"    skip {j.job_id}: experience outside {sp.min_exp}-{sp.max_exp}")
         except li.Blocked as e:
-            log(f"[{sp.name}] blocked: {e}")
+            log(f"[{sp.name}] BLOCKED, stopping this run: {e}")
             blocked = summary["blocked"] = True
         scores, failed = {}, False
         if fresh:  # score whatever we managed to fetch, even after a block
@@ -127,6 +137,8 @@ def run(store, client, gemini, telegram, now: datetime | None = None, log=print,
         if blocked:
             break  # stop hammering; unsaved jobs are retried next run
 
+    if hasattr(client, "summary"):
+        log("LinkedIn summary: " + client.summary())
     rows, high, new_companies = [], [], []
     stamp = now.strftime("%Y-%m-%d %H:%M")
     for j, sp, score in scored:
@@ -177,6 +189,10 @@ def send_digest(telegram, high, summary, new_companies, problems, now):
         telegram.send(msg)
 
 
+def stamped(msg: str) -> None:
+    print(f"{datetime.now(IST).strftime('%H:%M:%S')} {msg}", flush=True)
+
+
 def main() -> int:
     from .gemini import Gemini
     from .store import SheetStore
@@ -186,8 +202,8 @@ def main() -> int:
     store = SheetStore(e["GOOGLE_SERVICE_ACCOUNT_JSON"], e["SHEET_ID"])
     tg = Telegram(e["TELEGRAM_BOT_TOKEN"], e["TELEGRAM_CHAT_ID"])
     try:
-        s = run(store, li.PoliteClient(), Gemini(e["GEMINI_API_KEY"], e.get("GEMINI_MODEL", "gemini-2.5-flash")), tg,
-                resume_url=e.get("RESUME_URL", ""))
+        s = run(store, li.PoliteClient(log=stamped), Gemini(e["GEMINI_API_KEY"], e.get("GEMINI_MODEL", "gemini-2.5-flash")), tg,
+                log=stamped, resume_url=e.get("RESUME_URL", ""))
         print("done", s)
         return 0
     except Exception as ex:  # noqa: BLE001
