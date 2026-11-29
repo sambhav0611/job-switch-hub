@@ -38,17 +38,18 @@ class Job:
     link: str = ""  # tracked href from the search card; fetched in preference to the bare url
 
 
-def build_search_params(keywords: str, geo_id: str, max_age_seconds: int,
-                        company_ids: list[str] | None = None, start: int = 0) -> dict:
-    p = {
-        "keywords": keywords,
-        "geoId": geo_id,
-        "f_TPR": f"r{max_age_seconds}",
-        "sortBy": "DD",
-        "start": start,
-    }
+def build_search_params(keywords: str, location: str = "", max_age_seconds: int = 86400,
+                        company_ids: list[str] | None = None, start: int = 0,
+                        job_types: list[str] | None = None, geo_id: str = "") -> dict:
+    p = {"keywords": keywords, "f_TPR": f"r{max_age_seconds}", "sortBy": "DD", "start": start}
+    if location:
+        p["location"] = location
+    if geo_id:
+        p["geoId"] = geo_id
     if company_ids:
         p["f_C"] = ",".join(company_ids)
+    if job_types:
+        p["f_JT"] = ",".join(job_types)
     return p
 
 

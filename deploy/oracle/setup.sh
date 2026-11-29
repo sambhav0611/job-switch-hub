@@ -44,8 +44,8 @@ JOBHUB_DATA=${LOG_DIR}
 # Daily report line
 5 8 * * * ${APP_USER} cd ${APP_DIR} && ${PY} -m worker.jobhub.ops.metrics report >> ${LOG_DIR}/report.log 2>&1
 
-# Scraper (enabled once the pipeline is added):
-# 0 */2 * * * ${APP_USER} cd ${APP_DIR} && set -a && . ${ENV_FILE} && set +a && ${PY} -m worker.jobhub.pipeline >> ${LOG_DIR}/pipeline.log 2>&1
+# Scan LinkedIn -> score -> Telegram. flock prevents overlapping runs; skips quietly if secrets are unset.
+15 */2 * * * ${APP_USER} cd ${APP_DIR} && flock -n /tmp/jobhub.lock bash -c 'set -a; . ${ENV_FILE}; set +a; ${PY} -m worker.jobhub.pipeline' >> ${LOG_DIR}/pipeline.log 2>&1
 CRON
 chmod 644 /etc/cron.d/jobhub
 systemctl enable --now cron

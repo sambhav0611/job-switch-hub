@@ -6,8 +6,9 @@ FX = Path(__file__).parent / "fixtures"
 
 
 def test_search_params_with_companies():
-    p = li.build_search_params("sde", "1", 3600, ["1", "2"])
-    assert p["f_C"] == "1,2" and p["f_TPR"] == "r3600"
+    p = li.build_search_params("sde", "India", 3600, ["1", "2"], job_types=["F", "C"])
+    assert p["f_C"] == "1,2" and p["f_TPR"] == "r3600" and p["location"] == "India" and p["f_JT"] == "F,C"
+    assert "geoId" not in p and "f_C" not in li.build_search_params("sde", "India")
 
 
 def test_parse_search_results():

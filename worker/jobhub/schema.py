@@ -1,10 +1,10 @@
 """Google Sheet tabs and headers: single source of truth for the DB layout."""
 
 TABS: dict[str, list[str]] = {
-    "SearchProfiles": ["profile", "active", "geoId", "keywords", "companyFilter", "maxAgeSeconds",
-                       "minScore", "minExp", "maxExp", "lane", "notes"],
-    "Companies": ["company", "linkedinCompanyId", "lane", "active", "timezone", "needsRecruiters",
-                  "aliases", "notes"],
+    "SearchProfiles": ["profile", "active", "location", "title", "jobType", "postedWithin", "companiesTab",
+                       "minExp", "maxExp", "minScore", "maxScore", "promptCode", "geoId", "notes"],
+    "Prompts": ["promptCode", "prompt"],
+    "Discovered Companies": ["company", "slug", "profile", "needsRecruiters", "foundAt", "notes"],
     "Jobs": ["jobId", "profile", "title", "company", "linkedinCompanyId", "location", "url", "score",
              "status", "isPriority", "applied", "appliedAt", "foundAt", "notes"],
     "Contacts": ["recruiterId", "name", "title", "company", "linkedinCompanyId", "linkedinUrl", "email",
@@ -16,6 +16,7 @@ TABS: dict[str, list[str]] = {
     "Queue": ["queueId", "createdAt", "action", "outreachId", "templateCode", "status", "result", "doneAt"],
     "Templates": ["templateCode", "lane", "subject", "body", "attachResume", "notes"],
     "Config": ["setting", "value", "notes"],
+    "Resume": ["text"],
 }
 
 # Queue.action values: DRAFT, SEND.  Queue.status: PENDING, DONE, FAILED.

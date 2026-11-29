@@ -19,7 +19,7 @@ def main() -> int:
     ok = True
     for name, kw, geo in PROBES:
         try:
-            jobs = client.search(li.build_search_params(kw, geo, 7 * 86400))
+            jobs = client.search(li.build_search_params(kw, geo_id=geo, max_age_seconds=7 * 86400))
             print(f"[{'OK' if jobs else 'EMPTY'}] {name}: {len(jobs)} jobs")
             for j in jobs[:3]:
                 print(f"    {j.job_id} | {j.title} | {j.company} | {j.location}")
