@@ -23,9 +23,9 @@ def test_404_falls_through_to_next_model_and_key_stays_out_of_url():
     s = Sess([404, 200])
     g = Gemini("SECRETKEY", session=s, sleep=lambda *_: None)
     assert g._call("p") == {"1": 77}
-    assert "gemini-2.5-flash:" in s.calls[0][0] and "gemini-flash-latest:" in s.calls[1][0]
+    assert "gemini-3-flash-preview:" in s.calls[0][0] and "gemini-2.5-flash:" in s.calls[1][0]
     assert all("SECRETKEY" not in u and h["x-goog-api-key"] == "SECRETKEY" for u, h in s.calls)
-    assert g.model == "gemini-flash-latest"
+    assert g.model == "gemini-2.5-flash"
 
 
 def test_all_models_404_gives_clear_error():

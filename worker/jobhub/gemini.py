@@ -44,11 +44,12 @@ def parse_scores(text: str) -> dict[str, int]:
     return out
 
 
-FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-flash-lite"]
+RETRY_WAITS = (0, 5, 5, 5, 5)  # the n8n flow retries 5 times, 5s apart, on the same call
+FALLBACK_MODELS = ["gemini-3-flash-preview", "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
 
 
 class Gemini:
-    def __init__(self, api_key: str, model: str = "gemini-2.5-flash", session=None, sleep=time.sleep, log=print):
+    def __init__(self, api_key: str, model: str = "gemini-3-flash-preview", session=None, sleep=time.sleep, log=print):
         self.log, self._no_thinking = log, set()
         self.key, self.model = api_key, model
         self.session = session or requests.Session()
@@ -70,7 +71,7 @@ class Gemini:
         models = [self.model] + [m for m in FALLBACK_MODELS if m != self.model]
         for model in models:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-            for wait in (0, 20, 60):
+            for wait in RETRY_WAITS:
                 if wait:
                     self._sleep(wait)
                 gen = dict(body["generationConfig"], **thinking) if self._thinking_ok(model) else body["generationConfig"]
