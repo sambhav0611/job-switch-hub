@@ -28,10 +28,10 @@ def num(v, default):
         return default
 
 
-def collect(client, sp: Spec, ids: list[str], seen: set[str], limit: int, pages: int = 2, log=print) -> list[li.Job]:
+def collect(client, sp: Spec, ids: list[str], seen: set[str], limit: int, pages: int = 1, log=print) -> list[li.Job]:
     """New, title-matching jobs for one search (descriptions not fetched yet)."""
     found: list[li.Job] = []
-    groups = list(chunks(ids, 40)) or [None]
+    groups = list(chunks(ids, 80)) or [None]
     ngroups = len(groups)
     for gi, group in enumerate(groups, 1):
         for page in range(pages):
@@ -202,7 +202,7 @@ def main() -> int:
     store = SheetStore(e["GOOGLE_SERVICE_ACCOUNT_JSON"], e["SHEET_ID"])
     tg = Telegram(e["TELEGRAM_BOT_TOKEN"], e["TELEGRAM_CHAT_ID"])
     try:
-        s = run(store, li.PoliteClient(log=stamped), Gemini(e["GEMINI_API_KEY"], e.get("GEMINI_MODEL", "gemini-2.5-flash")), tg,
+        s = run(store, li.PoliteClient(log=stamped), Gemini(e["GEMINI_API_KEY"], e.get("GEMINI_MODEL", "gemini-2.5-flash"), log=stamped), tg,
                 log=stamped, resume_url=e.get("RESUME_URL", ""))
         print("done", s)
         return 0

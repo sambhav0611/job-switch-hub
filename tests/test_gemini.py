@@ -35,3 +35,19 @@ def test_all_models_404_gives_clear_error():
         raise AssertionError
     except RuntimeError as e:
         assert "GEMINI_MODEL" in str(e)
+
+
+def test_timeout_is_retried_and_thinking_disabled():
+    import requests
+
+    class S(Sess):
+        def post(self, url, headers=None, json=None, timeout=0):
+            if not self.calls:
+                self.calls.append(1)
+                raise requests.Timeout()
+            self.calls.append(json)
+            return Resp(200, {"candidates": [{"content": {"parts": [{"text": '[{"jobid":"1","score":5}]'}]}}]})
+
+    s = S([])
+    assert Gemini("k", session=s, sleep=lambda *_: None, log=lambda *_: None)._call("p") == {"1": 5}
+    assert s.calls[1]["generationConfig"]["thinkingConfig"] == {"thinkingBudget": 0}

@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 import requests
 from bs4 import BeautifulSoup
 
+SEARCH_PAGE = "https://www.linkedin.com/jobs/search/"  # first page: ~60 cards in one request (what the n8n flow uses)
 SEARCH_API = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
 POSTING_API = "https://www.linkedin.com/jobs/view/{job_id}"
 HEADERS = {
@@ -192,7 +193,8 @@ class PoliteClient:
         return "; ".join(parts)
 
     def search(self, params: dict) -> list[Job]:
-        return parse_search_results(self._fetch(SEARCH_API, params, "search"))
+        first = not params.get("start")
+        return parse_search_results(self._fetch(SEARCH_PAGE if first else SEARCH_API, params, "search"))
 
     def posting(self, job: Job) -> dict:
         return parse_posting(self._fetch(job.link or POSTING_API.format(job_id=job.job_id), None, "job-page"))

@@ -48,7 +48,8 @@ FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash"
 
 
 class Gemini:
-    def __init__(self, api_key: str, model: str = "gemini-2.5-flash", session=None, sleep=time.sleep):
+    def __init__(self, api_key: str, model: str = "gemini-2.5-flash", session=None, sleep=time.sleep, log=print):
+        self.log, self._no_thinking = log, set()
         self.key, self.model = api_key, model
         self.session = session or requests.Session()
         self._sleep = sleep
@@ -59,17 +60,30 @@ class Gemini:
             scores.update(self._call(build_prompt(template, jobs[i:i + batch], **vars)))
         return scores
 
+    def _thinking_ok(self, model: str) -> bool:
+        return "flash" in model and "2.0" not in model and model not in self._no_thinking
+
     def _call(self, prompt: str) -> dict[str, int]:
         body = {"contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0}}
+        thinking = {"thinkingConfig": {"thinkingBudget": 0}}  # scoring needs no reasoning; thinking made calls exceed the timeout
         models = [self.model] + [m for m in FALLBACK_MODELS if m != self.model]
         for model in models:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             for wait in (0, 20, 60):
                 if wait:
                     self._sleep(wait)
-                r = self.session.post(url, headers={"x-goog-api-key": self.key}, json=body, timeout=90)
+                gen = dict(body["generationConfig"], **thinking) if self._thinking_ok(model) else body["generationConfig"]
+                try:
+                    r = self.session.post(url, headers={"x-goog-api-key": self.key},
+                                          json=dict(body, generationConfig=gen), timeout=180)
+                except (requests.Timeout, requests.ConnectionError):
+                    continue
+                self.log(f"gemini {model}: HTTP {r.status_code}")
                 if r.status_code in (429, 500, 503):
+                    continue
+                if r.status_code == 400 and "thinking" in r.text.lower() and self._thinking_ok(model):
+                    self._no_thinking.add(model)
                     continue
                 if r.status_code == 404:
                     break  # this model isn't available to the key: try the next one
