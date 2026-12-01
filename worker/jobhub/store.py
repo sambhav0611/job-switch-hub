@@ -16,7 +16,7 @@ class MemoryStore:
     def read(self, tab: str) -> list[dict]:
         return [dict(r) for r in self.tabs.get(tab, [])]
 
-    def append(self, tab: str, rows: list[dict]) -> None:
+    def append(self, tab: str, rows: list[dict], raw: bool = False) -> None:
         self.tabs.setdefault(tab, []).extend(dict(r) for r in rows)
 
     def update_rows(self, tab: str, key_col: str, updates: dict) -> int:
@@ -100,11 +100,11 @@ class SheetStore:
             raise
 
     @_retry
-    def append(self, tab: str, rows: list[dict]) -> None:
+    def append(self, tab: str, rows: list[dict], raw: bool = False) -> None:
         if not rows:
             return
         headers = [h for h in self._ws(tab).row_values(1) if h]  # sheet order wins, so users can reorder columns
-        self._ws(tab).append_rows([[r.get(h, "") for h in headers] for r in rows], value_input_option="USER_ENTERED")
+        self._ws(tab).append_rows([[r.get(h, "") for h in headers] for r in rows], value_input_option="RAW" if raw else "USER_ENTERED")
 
     @_retry
     def update_rows(self, tab: str, key_col: str, updates: dict) -> int:

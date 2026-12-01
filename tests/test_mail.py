@@ -206,3 +206,23 @@ def test_enrichment_prepare_and_apply():
     up, found, _ = enrich.apply_result({"status": "FINISHED", "datas": [{"custom": {"recruiterId": "R9"}, "contact": {
         "most_probable_email": "asha@acme.com", "most_probable_email_status": "DELIVERABLE"}}]}, [cs[0]])
     assert found == 1 and up["R9"]["emailStatus"] == "VALID" and up["R9"]["email"] == "asha@acme.com"
+
+
+def test_sheet_mangled_config_values_still_work():
+    cfg = {"sendDays": 12345, "sendWindowStart": "9:00:00 AM", "sendWindowEnd": "6:30:00 PM", "followupGapDays": "235"}
+    assert bizdays.is_business_day(date(2026, 12, 1), cfg)
+    assert bizdays.in_send_window(datetime(2026, 12, 1, 16, 22, tzinfo=bizdays.IST), cfg)
+    assert not bizdays.in_send_window(datetime(2026, 12, 1, 19, 0, tzinfo=bizdays.IST), cfg)
+    assert bizdays.in_send_window(datetime(2026, 12, 1, 12, 0, tzinfo=bizdays.IST), {"sendWindowStart": 0.375, "sendWindowEnd": 0.7708})
+    assert bizdays.followup_gap(cfg, 1) == 2 and bizdays.followup_gap(cfg, 2) == 3
+
+
+def test_send_reports_why_it_waits():
+    s, g = make_store(), FakeGmail()
+    planner.submit(s, ["J1|R1"], [], [], now=MON)
+    run_mailer(s, g)
+    planner.request_send(s, [s.read("Outreach")[0]["outreachId"]], MON)
+    s.set_config("mode", "DRAFT")
+    logs = []
+    m = mailer.Mailer(s, g, resume_loader=lambda u: b"x", now=lambda: MON, sleep=lambda *_: None, log=logs.append)
+    assert m.run()["waiting"] == 1 and "mode" in logs[-1] and g.sent == []

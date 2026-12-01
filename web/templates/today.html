@@ -26,5 +26,6 @@
 {% if plan.cold %}<h2>Cold intros <span class="pill-count">{{plan.cold|length}}</span></h2><div class="card"><div class="chips">{% for c in plan.cold[:40] %}
 <label class="chip"><input type="checkbox" data-pick name="cold" value="{{c.recruiterId}}" {{'checked' if c.recruiterId in plan.cold_preselect}}>
 <span><div>{{c.name}} · {{c.company}}<small>{{c.email}}</small></div></span></label>{% endfor %}</div></div>{% endif %}
+<div style="margin-top:22px"><button data-needs-pick>{{ ic("drafts") }} Create drafts</button> <span class="muted" style="font-size:13px">Drafts appear in Gmail within a few minutes.</span></div>
 <div class="dock"><div><b data-picked>0</b> <span class="muted">mails selected</span></div><button data-needs-pick>{{ ic("drafts") }} Create drafts</button></div>
 </form>{% endblock %}

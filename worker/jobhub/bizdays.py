@@ -11,7 +11,11 @@ def today(now: datetime | None = None) -> date:
 
 
 def parse_list(v, default: str) -> list[str]:
-    s = str(v if v not in (None, "") else default)
+    s = str(v if v not in (None, "") else default).strip()
+    if s.endswith(".0"):
+        s = s[:-2]
+    if s.isdigit() and len(s) > 1:  # Sheets turned "1,2,3,4,5" into 12345
+        s = ",".join(c for c in s if c != "0")
     return [x.strip() for x in s.replace(";", ",").replace(" ", ",").split(",") if x.strip()]
 
 
@@ -62,6 +66,16 @@ def followup_gap(cfg: dict, mails_sent: int) -> int:
     return gaps[mails_sent - 1] if mails_sent - 1 < len(gaps) else gaps[-1]
 
 
+def window_problem(now: datetime, cfg: dict) -> str:
+    """Why sending is closed right now ('' when open)."""
+    if in_send_window(now, cfg):
+        return ""
+    now = now.astimezone(IST) if now.tzinfo else now
+    if not is_business_day(now.date(), cfg):
+        return f"{now.strftime('%A')} is not a send day (sendDays={cfg.get('sendDays') or '1,2,3,4,5'}, holidays={cfg.get('holidays') or '-'})"
+    return f"{now.strftime('%H:%M')} IST is outside the send window {cfg.get('sendWindowStart') or '09:00'}-{cfg.get('sendWindowEnd') or '18:30'}"
+
+
 def in_send_window(now: datetime, cfg: dict) -> bool:
     if str(cfg.get("ignoreSendWindow", "")).strip().upper() in ("Y", "TRUE", "YES"):
         return True
@@ -70,10 +84,14 @@ def in_send_window(now: datetime, cfg: dict) -> bool:
         return False
 
     def mins(v, d):
+        t = str(v).strip().upper()
         try:
-            h, m = str(v).split(":")[:2]
-            return int(h) * 60 + int(m)
-        except (ValueError, AttributeError):
+            if ":" not in t:
+                return round(float(t) * 1440) if 0 <= float(t) <= 1 else d  # Sheets time serial, e.g. 0.7708
+            h, m = (t.replace("AM", "").replace("PM", "").split(":") + ["0"])[:2]
+            h = int(h) % 12 + (12 if t.endswith("PM") else 0) if ("AM" in t or "PM" in t) else int(h)
+            return h * 60 + int(m)
+        except ValueError:
             return d
 
     cur = now.hour * 60 + now.minute

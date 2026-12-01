@@ -79,7 +79,7 @@ def setup(store) -> dict:
     created = store.ensure()
     for tab, rows in SEED.items():
         if tab in created:
-            store.append(tab, rows)
+            store.append(tab, rows, raw=True)  # RAW: Sheets must not turn '09:00' or '1,2,3' into times/numbers
     made = store.create_tab("Companies India", COMPANY_HEADERS)
     return {"created": created, "companies_tab_created": made}
 

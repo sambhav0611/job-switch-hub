@@ -38,6 +38,7 @@ class Mailer:
         queue.sort(key=lambda q: str(q.get("createdAt")))
         out = {"drafted": 0, "sent": 0, "discarded": 0, "failed": 0, "waiting": 0}
         sent_in_run = 0
+        self.wait_reason = ""
         if not queue:
             self.store.set_config("lastMailerAt", self.now().strftime("%Y-%m-%d %H:%M:%S"))
             return out
@@ -78,6 +79,8 @@ class Mailer:
                 self._on_failure(oid, action, o, result)
             self.store.update_rows("Queue", "queueId", {str(q["queueId"]): {
                 "status": status_val, "result": result, "doneAt": self.now().strftime("%Y-%m-%d %H:%M:%S")}})
+        if out["waiting"]:
+            self.log(f"{out['waiting']} send(s) waiting: {self.wait_reason}")
         self.store.set_config("lastMailerAt", self.now().strftime("%Y-%m-%d %H:%M:%S"))
         return out
 
@@ -126,12 +129,17 @@ class Mailer:
 
     def send(self, o: dict, cfg: dict) -> str:
         today = self.now().date()
-        if not bizdays.in_send_window(self.now(), cfg):
+        if str(cfg.get("mode", "DRAFT")).strip().upper() != "SEND":
+            self.wait_reason = f"Config mode is '{cfg.get('mode') or 'blank'}': set it to SEND to send for real"
             return "WAIT"
-        if self._sent_today >= int(planner.num(cfg.get("dailySendCap"), 40)):
+        why = bizdays.window_problem(self.now(), cfg)
+        if why:
+            self.wait_reason = why
             return "WAIT"
-        if str(cfg.get("mode", "DRAFT")).upper() == "DRY_RUN":
-            raise ValueError("Config mode is DRY_RUN: set it to SEND to send for real")
+        cap = int(planner.num(cfg.get("dailySendCap"), 40))
+        if self._sent_today >= cap:
+            self.wait_reason = f"daily cap reached ({self._sent_today}/{cap} sent today)"
+            return "WAIT"
         draft_id = str(o.get("draftId") or "")
         if not draft_id or not self.gmail.draft_exists(draft_id):
             raise ValueError("the Gmail draft no longer exists (deleted or already sent)")

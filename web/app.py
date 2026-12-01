@@ -140,8 +140,8 @@ async def send(request: Request):
     return back("/drafts", f"Queued {planner.request_send(get_store(), ids)} mails for sending")
 
 
-JOB_VIEWS = [("new", "New (HIGH)"), ("applied", "Applied"), ("skipped", "Skipped"), ("low", "Low score"), ("all", "All")]
-JOB_STATUS = {"new": {"HIGH"}, "applied": {"APPLIED"}, "skipped": {"SKIPPED"}, "low": {"LOW"}}
+JOB_VIEWS = [("new", "New (HIGH)"), ("applied", "Applied"), ("skipped", "Skipped"), ("low", "Low score"), ("filtered", "Filtered out"), ("all", "All")]
+JOB_STATUS = {"new": {"HIGH"}, "applied": {"APPLIED"}, "skipped": {"SKIPPED"}, "low": {"LOW"}, "filtered": {"FILTERED"}}
 
 
 def _num(v):

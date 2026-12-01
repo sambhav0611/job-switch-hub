@@ -86,7 +86,7 @@ def test_run_scores_saves_and_digests():
     client = FakeClient([J("1"), J("2"), J("3", title="Data Analyst")])
     out = pipeline.run(s, client, FakeGemini({"1": 90, "2": 40}), tg, NOW, log=lambda *_: None)
     assert out["new"] == 2 and out["high"] == 1 and out["low"] == 1
-    assert {r["jobId"]: r["status"] for r in s.read("Jobs")} == {"1": "HIGH", "2": "LOW"}
+    assert {r["jobId"]: r["status"] for r in s.read("Jobs")} == {"1": "HIGH", "2": "LOW", "3": "FILTERED"}
     assert "Backend Engineer" in tg.jobs[0][0] and "linkedin.com/jobs/view/1" in tg.jobs[0][2]
     assert [c["company"] for c in s.read("Discovered Companies")] == ["Acme"]  # discovered, needs recruiters
 

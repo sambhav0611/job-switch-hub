@@ -28,7 +28,8 @@ def num(v, default):
         return default
 
 
-def collect(client, sp: Spec, ids: list[str], seen: set[str], limit: int, pages: int = 1, log=print) -> list[li.Job]:
+def collect(client, sp: Spec, ids: list[str], seen: set[str], limit: int, pages: int = 1, log=print,
+            rejected: list | None = None) -> list[li.Job]:
     """New, title-matching jobs for one search (descriptions not fetched yet)."""
     found: list[li.Job] = []
     groups = list(chunks(ids, 80)) or [None]
@@ -47,6 +48,10 @@ def collect(client, sp: Spec, ids: list[str], seen: set[str], limit: int, pages:
                     continue
                 if filters.title_ok(j.title, sp.phrases):
                     found.append(j)
+                else:
+                    log(f"    skip {j.job_id}: title '{j.title}' @ {j.company} matches none of the profile titles")
+                    if rejected is not None:
+                        rejected.append((j, sp, "title does not match profile"))
             if len(found) >= limit:
                 return found[:limit]
     return found
@@ -82,6 +87,7 @@ def run(store, client, gemini, telegram, now: datetime | None = None, log=print,
     known = {str(r.get("company", "")).strip().lower() for r in store.read("Discovered Companies")}
 
     scored: list[tuple[li.Job, Spec, int | None]] = []
+    rejected: list[tuple[li.Job, Spec, str]] = []
     problems: list[str] = [f"resume: {resume_problem} (using the Resume tab instead)"] if resume_problem else []
     for row in store.read("SearchProfiles"):
         if not truthy(row.get("active")):
@@ -106,7 +112,7 @@ def run(store, client, gemini, telegram, now: datetime | None = None, log=print,
         blocked = False
         log(f"[{sp.name}] searching: keywords='{sp.keywords}' location='{sp.location}' companies={len(ids) or 'any'}")
         try:
-            for j in collect(client, sp, ids, seen, max_new, log=log):
+            for j in collect(client, sp, ids, seen, max_new, log=log, rejected=rejected):
                 if len(fresh) >= max_new:
                     break
                 client.ctx = f"{sp.name} / job {j.job_id} '{j.title[:40]}' @ {j.company}"
@@ -114,6 +120,7 @@ def run(store, client, gemini, telegram, now: datetime | None = None, log=print,
                 seen.add(j.job_id)
                 if d["closed"]:
                     log(f"    skip {j.job_id}: posting closed")
+                    rejected.append((j, sp, "posting closed"))
                     continue
                 j.description = d["description"]
                 if filters.experience_ok(j.description, sp.min_exp, sp.max_exp):
@@ -121,6 +128,7 @@ def run(store, client, gemini, telegram, now: datetime | None = None, log=print,
                     log(f"    keep {j.job_id}: {j.title} @ {j.company} ({len(fresh)}/{max_new})")
                 else:
                     log(f"    skip {j.job_id}: experience outside {sp.min_exp}-{sp.max_exp}")
+                    rejected.append((j, sp, f"experience outside {sp.min_exp}-{sp.max_exp}"))
         except li.Blocked as e:
             log(f"[{sp.name}] BLOCKED, stopping this run: {e}")
             blocked = summary["blocked"] = True
@@ -155,6 +163,10 @@ def run(store, client, gemini, telegram, now: datetime | None = None, log=print,
             new_companies.append({"company": j.company, "slug": j.company_id, "profile": sp.name,
                                   "needsRecruiters": "Y", "foundAt": stamp})
     summary["new"] = len(rows)
+    done = {r["jobId"] for r in rows}
+    rows += [{"jobId": j.job_id, "profile": sp.name, "title": j.title, "company": j.company, "location": j.location,
+              "url": j.url, "score": "", "status": "FILTERED", "foundAt": stamp, "notes": why}
+             for j, sp, why in rejected if j.job_id not in done]
     summary["config_errors"] = len(problems)
     store.append("Jobs", rows)
     store.append("Discovered Companies", new_companies)
