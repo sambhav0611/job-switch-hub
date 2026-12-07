@@ -165,5 +165,5 @@ h1{background:var(--grad);-webkit-background-clip:text;background-clip:text;colo
 .pill-count{background:var(--grad);color:#fff;border:0;font-weight:700}
 
 .skills{margin-top:10px;border-top:1px dashed var(--line,#ddd);padding-top:8px}.skills summary{cursor:pointer;font-weight:600;font-size:13px}
-.skills .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.skills .chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:999px;background:rgba(124,58,237,.1);font-size:13px;cursor:pointer}
+.skills .chips{margin:8px 0}.skills .chip span{padding:5px 12px 5px 8px;font-size:13px}
 .skills .note{display:flex;gap:6px}.skills .note input[type=text]{flex:1}
