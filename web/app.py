@@ -245,4 +245,4 @@ def status(request: Request):
         counts[o.get("state", "")] = counts.get(o.get("state", ""), 0) + 1
     plan = planner.build_plan(s)
     return page(request, "status.html", cfg=cfg, counts=counts, sent_today=plan["sent_today"], cap=plan["cap"], mode=plan["mode"],
-                beats={k: cfg.get(k, "never") for k in ("lastMailerAt", "lastSyncAt", "lastEnrichAt")})
+                beats={k: cfg.get(k, "never") for k in ("lastMailerAt", "lastSyncAt", "lastEnrichAt", "lastTailorAt")})

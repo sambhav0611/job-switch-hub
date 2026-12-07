@@ -226,3 +226,11 @@ def test_send_reports_why_it_waits():
     logs = []
     m = mailer.Mailer(s, g, resume_loader=lambda u: b"x", now=lambda: MON, sleep=lambda *_: None, log=logs.append)
     assert m.run()["waiting"] == 1 and "mode" in logs[-1] and g.sent == []
+
+
+def test_plan_explains_why_no_recruiters_are_eligible():
+    s = make_store()
+    s.append("Jobs", [{"jobId": "J9", "title": "SDE", "company": "Zeta", "url": "u", "status": "APPLIED"}])
+    s.update_rows("Contacts", "recruiterId", {"R4": {"lane": "", "hold": "Y"}})
+    n = next(x for x in planner.build_plan(s, MON)["new"] if x["job"]["jobId"] == "J9")
+    assert n["candidates"] == [] and n["reasons"] == {"on hold (clear the hold column)": 1}

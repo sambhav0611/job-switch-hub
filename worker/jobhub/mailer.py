@@ -47,6 +47,7 @@ class Mailer:
         self._contacts = {str(c.get("recruiterId")): c for c in self.store.read("Contacts")}
         self._sent_today = planner.sent_today(self.store, self.now().date())
         rows = {str(r.get("outreachId")): r for r in self.store.read("Outreach")}
+        self.log(f"run start: {len(queue)} pending queue item(s)")
         for q in queue:
             oid = str(q.get("outreachId"))
             o = rows.get(oid)
@@ -72,6 +73,7 @@ class Mailer:
                     out["discarded"] += 1
                 result = "ok"
                 status_val = "DONE"
+                self.log(f"{action} ok: {o.get('recruiterName')} <{o.get('email')}> @ {o.get('company')}")
             except Exception as e:  # noqa: BLE001
                 self.log(f"[queue {q.get('queueId')}] {action} failed: {e}")
                 result, status_val = str(e)[:300], "FAILED"
@@ -79,6 +81,7 @@ class Mailer:
                 self._on_failure(oid, action, o, result)
             self.store.update_rows("Queue", "queueId", {str(q["queueId"]): {
                 "status": status_val, "result": result, "doneAt": self.now().strftime("%Y-%m-%d %H:%M:%S")}})
+        self.log(f"run end: {out}")
         if out["waiting"]:
             self.log(f"{out['waiting']} send(s) waiting: {self.wait_reason}")
         self.store.set_config("lastMailerAt", self.now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -174,7 +177,7 @@ def main() -> int:
     g = gm.Gmail(e["GMAIL_CLIENT_ID"], e["GMAIL_CLIENT_SECRET"], e["GMAIL_REFRESH_TOKEN"])
     from .pipeline import stamped
 
-    print(Mailer(store, g, log=stamped).run())
+    Mailer(store, g, log=stamped).run()
     return 0
 
 

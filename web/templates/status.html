@@ -4,7 +4,7 @@
 <div class="tile" style="--tc:#00b894"><div class="k">Sent today</div><div class="v"><span data-count="{{sent_today}}">0</span><small class="muted" style="font-size:16px">/{{cap}}</small></div><div class="bar"><i data-w="{{ (100*sent_today/cap) if cap else 0 }}" style="width:0"></i></div></div>
 <div class="tile" style="--tc:#ff3d9a"><div class="k">Mode</div><div class="v" style="font-size:26px;margin-top:8px">{{mode}}</div></div></div>
 <h2>Workers</h2><div class="tiles">
-{% for label,key,warn in [("Mailer","lastMailerAt",15),("Reply sync","lastSyncAt",180),("Enrichment","lastEnrichAt",60)] %}
+{% for label,key,warn in [("Mailer","lastMailerAt",15),("Reply sync","lastSyncAt",180),("Enrichment","lastEnrichAt",60),("Resume tailoring","lastTailorAt",30)] %}
 <div class="card" style="margin:0"><div class="k muted" style="font-size:12.5px;font-weight:600;text-transform:uppercase">{{label}}</div>
 <div style="font-size:17px;font-weight:700;margin-top:6px"><i class="dot"></i><span data-ts="{{beats[key]}}" data-warn="{{warn}}"></span></div></div>{% endfor %}</div>
 <h2>Outreach by state</h2><div class="card">{% for k,v in counts.items() %}<i class="tag {{k}}" style="margin:3px">{{k}} · {{v}}</i>{% else %}<span class="muted">Nothing yet.</span>{% endfor %}</div>

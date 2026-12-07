@@ -64,6 +64,9 @@ JOBHUB_DATA=${LOG_DIR}
 
 # FullEnrich: find emails for recruiters you added (every 20 min; skips if no API key)
 */20 * * * * ${APP_USER} cd ${APP_DIR} && flock -n /tmp/jobhub-enrich.lock bash -c 'set -a; . ${ENV_FILE}; set +a; ${PY} -m worker.jobhub.enrich' >> ${LOG_DIR}/enrich.log 2>&1
+
+# Tailored resumes: one-page PDF per matched job -> Drive, and deletes ones older than a week (every 10 min)
+*/10 * * * * ${APP_USER} cd ${APP_DIR} && flock -n /tmp/jobhub-tailor.lock bash -c 'set -a; . ${ENV_FILE}; set +a; ${PY} -m worker.jobhub.tailor' >> ${LOG_DIR}/tailor.log 2>&1
 CRON
 chmod 644 /etc/cron.d/jobhub
 

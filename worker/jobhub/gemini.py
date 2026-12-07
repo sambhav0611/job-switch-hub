@@ -65,8 +65,12 @@ class Gemini:
         return "flash" in model and "2.0" not in model and model not in self._no_thinking
 
     def _call(self, prompt: str) -> dict[str, int]:
+        return parse_scores(self.generate_json(prompt))
+
+    def generate_json(self, prompt: str, temperature: float = 0) -> str:
+        """Raw JSON text from the first model that answers (same retry/fallback chain as scoring)."""
         body = {"contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"responseMimeType": "application/json", "temperature": 0}}
+                "generationConfig": {"responseMimeType": "application/json", "temperature": temperature}}
         thinking = {"thinkingConfig": {"thinkingBudget": 0}}  # scoring needs no reasoning; thinking made calls exceed the timeout
         models = [self.model] + [m for m in FALLBACK_MODELS if m != self.model]
         for model in models:
@@ -93,7 +97,7 @@ class Gemini:
                 data = r.json()
                 text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
                 self.model = model
-                return parse_scores(text)
+                return text
             else:
                 raise RuntimeError("Gemini unavailable (rate limited or overloaded)")
         raise RuntimeError("Gemini: no usable model found (tried " + ", ".join(models) + "); set GEMINI_MODEL")

@@ -47,6 +47,20 @@ def eligible(contact: dict, cfg: dict) -> bool:
     return status in sendable_statuses(cfg)
 
 
+def why_not(contact: dict, cfg: dict) -> str:
+    email = str(contact.get("email", "")).strip()
+    if "@" not in email:
+        return "no email yet"
+    if truthy(contact.get("hold")):
+        return "on hold (clear the hold column)"
+    if str(contact.get("isRelevant", "Y")).strip().upper() == "N":
+        return "isRelevant = N"
+    status = str(contact.get("emailStatus", "")).strip().upper() or "PROBABLE"
+    if status not in sendable_statuses(cfg):
+        return f"email status {status} is not in sendableEmailStatuses"
+    return ""
+
+
 def sent_today(store, today: date) -> int:
     return sum(1 for r in store.read("MailLog") if str(r.get("at", ""))[:10] == today.isoformat()
                and str(r.get("delivery", r.get("note", ""))).upper() != "FAILED")
@@ -84,9 +98,21 @@ def build_plan(store, now: datetime | None = None) -> dict:
                  if eligible(c, cfg) and str(c.get("lane", "")).upper() != "COLD"
                  and str(c.get("recruiterId")) not in live_recruiters
                  and (str(c.get("recruiterId")), str(j.get("jobId"))) not in done_pairs]
-        pending = [c for c in by_company.get(company_key(j.get("company")), []) if not str(c.get("email", "")).strip()]
+        mine = by_company.get(company_key(j.get("company")), [])
+        pending = [c for c in mine if not str(c.get("email", "")).strip()]
+        reasons: dict[str, int] = {}
+        for c in mine:
+            r = why_not(c, cfg)
+            if not r and str(c.get("lane", "")).upper() == "COLD":
+                r = "in the cold list (lane = COLD)"
+            elif not r and str(c.get("recruiterId")) in live_recruiters:
+                r = "already mailed (see Drafts / Outreach tab)"
+            elif not r and (str(c.get("recruiterId")), str(j.get("jobId"))) in done_pairs:
+                r = "already mailed for this job"
+            if r:
+                reasons[r] = reasons.get(r, 0) + 1
         new.append({"job": j, "candidates": cands, "preselect": [str(c["recruiterId"]) for c in cands[:per_job]],
-                    "awaiting_email": len(pending), "no_contacts": not by_company.get(company_key(j.get("company")))})
+                    "awaiting_email": len(pending), "reasons": reasons, "total_contacts": len(mine), "no_contacts": not by_company.get(company_key(j.get("company")))})
 
     maxm = int(num(cfg.get("maxMailsPerRecruiter"), 5))
     followups = []

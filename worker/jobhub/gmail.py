@@ -11,7 +11,7 @@ import requests
 
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
-SCOPES = "https://www.googleapis.com/auth/gmail.modify"
+SCOPES = "https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/drive.file"
 
 
 class GmailError(Exception):

@@ -17,6 +17,9 @@
 {% elif j.mailStatus %}<i class="tag {{j.mailStatus}}">mail {{j.mailStatus}}</i>{% elif j.status == "APPLIED" %}<i class="tag PENDING">mail pending</i>{% endif %}</div></div>
 <div class="ring {{'' if sc>=80 else 'mid' if sc>=60 else 'low'}}" style="--p:{{sc}}" title="Match score"><span>{{ j.get("score") or "–" }}</span></div></div>
 <div class="actions"><a class="btn sm" href="{{j.url}}" target="_blank">Open job {{ ic("ext") }}</a>
+{% if j.tailoredUrl %}<a class="btn sm ok" href="{{j.tailoredUrl}}" target="_blank" title="{{j.tailorNote}}">📄 Tailored resume{% if j.atsMatch %} · {{j.atsMatch}}{% endif %}</a>
+<a class="btn sm ghost" href="https://drive.google.com/uc?export=download&id={{j.tailoredFileId}}" title="Download PDF">⬇</a>
+{% elif j.status == "HIGH" or j.status == "APPLIED" %}<span class="muted" style="font-size:12.5px" title="{{j.tailorNote}}">{{ "resume: " ~ j.tailorNote if j.tailorNote else "resume being tailored…" }}</span>{% endif %}
 {% for to,label,cls in [("APPLIED","✓ Applied","ok"),("SKIPPED","Skip","ghost"),("HIGH","Move to New","ghost")] if to != j.status %}
 <form method="post" action="/jobs/mark" data-ajax><input type="hidden" name="jobId" value="{{j.jobId}}"><input type="hidden" name="back_to" value="{{here}}">
 <button name="to" value="{{to}}" class="sm {{cls}}">{{label}}</button></form>{% endfor %}

@@ -169,6 +169,7 @@ def run(store, client, gemini, telegram, now: datetime | None = None, log=print,
              for j, sp, why in rejected if j.job_id not in done]
     summary["config_errors"] = len(problems)
     store.append("Jobs", rows)
+    store.append("JD", [{"jobId": j.job_id, "description": j.description[:12000]} for _, j, _ in high], raw=True)
     store.append("Discovered Companies", new_companies)
     send_digest(telegram, high, summary, new_companies, problems, now)
     return summary

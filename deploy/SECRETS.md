@@ -71,3 +71,12 @@ Gmail credentials are NOT on Render; only the VM can touch your mailbox.
 - **Templates** tab: replace every `[BRACKET]` placeholder (drafts are refused while any remain).
 - **Config** tab: `mode` starts as `DRAFT` (nothing is sent). Switch to `SEND` when you trust the drafts.
 - Re-run `init_sheets` after `git pull` (adds new columns) and `sudo -E bash deploy/oracle/setup.sh` (adds crons and the Telegram button service).
+
+## Tailored resumes (one-page ATS PDF per matched job, stored on Drive)
+
+1. In the same Google Cloud project as Gmail: APIs & Services > Library > enable **Google Drive API**.
+2. Re-run `python -m worker.jobhub.gmail_auth` (it now asks for Gmail + Drive access, `drive.file` only: the app sees just the files it creates). Put the new `GMAIL_REFRESH_TOKEN` in `/etc/jobhub.env`.
+3. `git pull`, `sudo bash deploy/oracle/setup.sh` (installs reportlab, adds the 10-minute `tailor` cron), then `python -m worker.jobhub.init_sheets` (adds the Jobs columns and the JD tab).
+4. The worker creates a Drive folder "JobHub Tailored Resumes" itself and saves its id in Config `resumeFolderId`.
+
+Config: `tailorEnabled` (TRUE), `tailorMaxPerRun` (4), `tailorRetentionDays` (7), `tailoredLinkPublic` (FALSE = only your Google account can open the link), `resumeFolderName`. Prompts tab: add promptCode `TAILOR` to override the default tailoring prompt. Mails always attach the base resume from `resumeUrl`.
