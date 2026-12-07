@@ -30,7 +30,7 @@ def resolve(available: list[dict], preference: list[str] = PREFERENCE) -> list[s
     """Model ids (best first) for the preferred display names that the key can really call."""
     chain: list[str] = []
     for pref in preference:
-        pat = re.compile(re.escape(norm(pref)) + r"(preview|latest|exp|\d+)*")
+        pat = re.compile(re.escape(norm(pref)) + r"(preview|latest|exp|it|instruct|\d+)*")
         hits = [m for m in available if pat.fullmatch(norm(m.get("displayName", ""))) or pat.fullmatch(norm(m["id"]))]
         hits.sort(key=lambda m: "preview" in m["id"] or "exp" in m["id"])  # a stable model beats its preview
         if hits and hits[0]["id"] not in chain:

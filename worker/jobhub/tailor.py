@@ -88,11 +88,6 @@ def run(store, gemini, drive, now: datetime | None = None, log=print, client=Non
     if not truthy(cfg.get("tailorEnabled") if cfg.get("tailorEnabled") not in (None, "") else "TRUE"):
         out["skipped"] = "tailorEnabled is off"
         return out
-    until = str(cfg.get("tailorPausedUntil") or "")
-    if until > now.strftime("%Y-%m-%d %H:%M:%S"):
-        out["skipped"] = f"paused until {until} (Gemini was unavailable)"
-        log(out["skipped"])
-        return out
     base, problem = load_resume(store, cfg, resume_url, resume_loader)
     if not base:
         out["skipped"] = problem
@@ -157,9 +152,6 @@ def run(store, gemini, drive, now: datetime | None = None, log=print, client=Non
         except (DriveError, RuntimeError, li.Blocked) as e:  # infrastructure trouble: stop, don't burn this job's retries
             log(f"stopping: {e}")
             out["skipped"] = str(e)
-            pause = int(num(cfg.get("tailorPauseMinutes"), 30))
-            if isinstance(e, RuntimeError) and pause:  # back off instead of retrying all day against a quota wall
-                store.set_config("tailorPausedUntil", (now + timedelta(minutes=pause)).strftime("%Y-%m-%d %H:%M:%S"))
             break
         except Exception as e:  # noqa: BLE001
             n = tries(str(r.get("tailorNote", ""))) + 1

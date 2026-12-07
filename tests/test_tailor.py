@@ -183,15 +183,14 @@ def test_redo_failure_keeps_old_resume_and_stops_after_three():
     assert job["tailoredUrl"] == "old" and job["tailorRedo"] == "" and len(g.prompts) == 3 and not d.uploads
 
 
-def test_gemini_outage_pauses_the_worker():
+def test_gemini_outage_stops_the_run_without_burning_retries():
     s, d = store_with_job(), FakeDrive()
 
     class Down:
         def generate_json(self, *a, **k):
             raise RuntimeError("Gemini unavailable")
 
-    now = datetime(2026, 12, 7, 19, 0)
-    assert tailor.run(s, Down(), d, now=now)["skipped"]
+    assert tailor.run(s, Down(), d)["skipped"]
+    assert not s.read("Jobs")[0].get("tailorNote")  # an outage is not a failed attempt
     g = FakeGemini(resume_json())
-    assert "paused" in tailor.run(s, g, d, now=now + timedelta(minutes=10))["skipped"] and not g.prompts
-    assert tailor.run(s, g, d, now=now + timedelta(minutes=31))["made"] == 1
+    assert tailor.run(s, g, d)["made"] == 1  # next run picks the job up straight away

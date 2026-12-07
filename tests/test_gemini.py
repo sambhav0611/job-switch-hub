@@ -94,7 +94,7 @@ def test_model_without_json_mode_is_retried_in_plain_text(tmp_path):
 AVAILABLE = [{"id": i, "displayName": d} for i, d in [
     ("gemini-3.8-flash", "Gemini 3.8 Flash"), ("gemini-3.8-flash-lite-tts", "Gemini 3.8 Flash Lite TTS"),
     ("gemini-3-flash-preview", "Gemini 3 Flash Preview"), ("gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite"),
-    ("gemini-4-neon", "Gemini 4 Neon"), ("gemma-4-31b-it", "Gemma 4 31B"), ("gemini-2.5-flash-lite", "Gemini 2.5 Flash Lite")]]
+    ("gemini-4-neon", "Gemini 4 Neon"), ("gemma-4-31b-it", "Gemma 4 31B IT"), ("gemini-2.5-flash-lite", "Gemini 2.5 Flash Lite")]]
 
 
 def test_chain_resolves_only_models_the_key_has_in_preference_order():

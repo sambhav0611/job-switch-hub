@@ -30,6 +30,8 @@ def main() -> int:
                and not any(modelpool.resolve(avail, [p]))]
     if missing:
         print("\nPreferred but not on this key:", ", ".join(missing))
+        for fam in ("gemma", "hydrogen"):
+            print(f"  ids on the key containing '{fam}':", ", ".join(f"{i} ({d})" for i, d in by_id.items() if fam in i.lower()) or "none")
     if not chain:
         print("\nNothing matched. Models on the key:", ", ".join(sorted(by_id)))
         return 1
