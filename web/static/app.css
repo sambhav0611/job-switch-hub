@@ -163,3 +163,7 @@ table.t{width:100%;border-collapse:separate;border-spacing:0 6px}.t td,.t th{pad
 .title{color:var(--text)}
 h1{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
 .pill-count{background:var(--grad);color:#fff;border:0;font-weight:700}
+
+.skills{margin-top:10px;border-top:1px dashed var(--line,#ddd);padding-top:8px}.skills summary{cursor:pointer;font-weight:600;font-size:13px}
+.skills .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.skills .chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:999px;background:rgba(124,58,237,.1);font-size:13px;cursor:pointer}
+.skills .note{display:flex;gap:6px}.skills .note input[type=text]{flex:1}

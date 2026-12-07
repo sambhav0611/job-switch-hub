@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-from .spec import DEFAULT_PROMPT
+from .spec import DEFAULT_PROMPT, DEFAULT_TAILOR_PROMPT
 
 ENGINEER_TITLES = "Software Engineer, Software Development Engineer, SDE, SDE II, SDE 2, Software Engineer II, Backend Engineer, Member of Technical Staff"
 
@@ -47,8 +47,15 @@ SEED = {
         {"setting": "fullEnrichBatchSize", "value": 25, "notes": "Contacts per FullEnrich request (max 100)."},
     ],
     "Templates": [],
-    "Prompts": [{"promptCode": "DEFAULT", "prompt": DEFAULT_PROMPT}],
+    "Prompts": [{"promptCode": "DEFAULT", "prompt": DEFAULT_PROMPT}, {"promptCode": "TAILOR", "prompt": DEFAULT_TAILOR_PROMPT}],
 }
+SEED["Config"] += [
+    {"setting": "tailorEnabled", "value": "TRUE", "notes": "Make a one-page tailored resume (PDF on Drive) for each new matched job."},
+    {"setting": "tailorMaxPerRun", "value": 4, "notes": "Resumes made per 10-minute run."},
+    {"setting": "tailorRetentionDays", "value": 7, "notes": "Tailored resumes on Drive older than this are deleted."},
+    {"setting": "tailoredLinkPublic", "value": "FALSE", "notes": "TRUE = anyone with the link can open the tailored resume."},
+]
+KEYS = {"Prompts": "promptCode", "Config": "setting"}
 _SIGN = "Best regards,\n{{SenderName}}\n[YOUR PHONE]\nLinkedIn: [YOUR LINKEDIN URL]"
 _INTRO = "I'm a [YOUR TITLE] at [YOUR COMPANY] with [N]+ years of experience in [YOUR STACK]. Highlights:\n• [ACHIEVEMENT 1]\n• [ACHIEVEMENT 2]\n• [ACHIEVEMENT 3]"
 _NOTICE = "[NOTICE PERIOD LINE, e.g. I'm serving my notice period and can join at short notice.]"
@@ -80,6 +87,9 @@ def setup(store) -> dict:
     for tab, rows in SEED.items():
         if tab in created:
             store.append(tab, rows, raw=True)  # RAW: Sheets must not turn '09:00' or '1,2,3' into times/numbers
+        elif tab in KEYS:  # existing tab: add only rows whose key is missing, never touch the user's values
+            have = {str(r.get(KEYS[tab], "")).strip() for r in store.read(tab)}
+            store.append(tab, [r for r in rows if r[KEYS[tab]] not in have], raw=True)
     made = store.create_tab("Companies India", COMPANY_HEADERS)
     return {"created": created, "companies_tab_created": made}
 

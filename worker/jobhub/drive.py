@@ -60,6 +60,12 @@ class Drive:
             raise DriveError(f"Drive upload HTTP {r.status_code}: {r.text[:200]}")
         return r.json()
 
+    def delete_file(self, file_id: str) -> None:
+        try:
+            self._req("DELETE", f"{API}/files/{file_id}")
+        except DriveError:
+            pass
+
     def delete_older_than(self, folder_id: str, days: int, now: datetime | None = None) -> list[str]:
         """Permanently delete files in the folder created more than `days` ago; returns the deleted file ids."""
         cutoff = ((now or datetime.now(timezone.utc)) - timedelta(days=days)).astimezone(timezone.utc)

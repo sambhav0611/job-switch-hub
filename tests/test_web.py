@@ -56,3 +56,15 @@ def test_jobs_page_views_filters_and_actions(monkeypatch):
     assert next(j for j in s.read("Jobs") if j["jobId"] == "J1")["status"] == "HIGH"
     c.post("/jobs/note", data={"jobId": "J1", "notes": "call back"})
     assert "call back" in c.get("/jobs?view=all").text
+
+
+def test_approve_missing_skills_queues_regeneration(monkeypatch):
+    c, s = client(monkeypatch)
+    login(c)
+    s.update_rows("Jobs", "jobId", {"J1": {"tailoredUrl": "u", "tailoredFileId": "F1", "missingSkills": "Kafka, Kubernetes"}})
+    assert "tick the ones" in c.get("/jobs?view=all").text
+    c.post("/jobs/skills", data={"jobId": "J1", "skills": ["Kafka"], "extra": "Redis, Go"})
+    j = next(r for r in s.read("Jobs") if r["jobId"] == "J1")
+    assert j["approvedSkills"] == "Kafka, Redis, Go" and j["tailorRedo"] == "Y"
+    c.post("/jobs/skills", data={"jobId": "J1", "skills": ["Kubernetes"]})
+    assert next(r for r in s.read("Jobs") if r["jobId"] == "J1")["approvedSkills"] == "Kafka, Redis, Go, Kubernetes"

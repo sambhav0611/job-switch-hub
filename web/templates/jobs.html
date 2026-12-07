@@ -23,7 +23,13 @@
 {% for to,label,cls in [("APPLIED","✓ Applied","ok"),("SKIPPED","Skip","ghost"),("HIGH","Move to New","ghost")] if to != j.status %}
 <form method="post" action="/jobs/mark" data-ajax><input type="hidden" name="jobId" value="{{j.jobId}}"><input type="hidden" name="back_to" value="{{here}}">
 <button name="to" value="{{to}}" class="sm {{cls}}">{{label}}</button></form>{% endfor %}
-<form method="post" action="/jobs/note" data-ajax class="note"><input type="hidden" name="jobId" value="{{j.jobId}}"><input type="text" name="notes" value="{{j.notes}}" placeholder="Add a note…"><button class="sm ghost">Save</button></form></div></div>
+{% if j.tailorRedo == "Y" %}<span class="muted" style="font-size:12.5px">♻ regenerating your resume with the skills you approved…</span>{% endif %}
+<form method="post" action="/jobs/note" data-ajax class="note"><input type="hidden" name="jobId" value="{{j.jobId}}"><input type="text" name="notes" value="{{j.notes}}" placeholder="Add a note…"><button class="sm ghost">Save</button></form></div>
+{% if j.tailoredUrl and j.missingSkills %}<details class="skills"><summary>Skills missing from this resume ({{ (j.missingSkills|string).split(",")|length }}): tick the ones you are okay adding</summary>
+<form method="post" action="/jobs/skills"><input type="hidden" name="jobId" value="{{j.jobId}}"><input type="hidden" name="back_to" value="{{here}}">
+<div class="chips">{% for k in (j.missingSkills|string).split(",") if k.strip() %}<label class="chip"><input type="checkbox" name="skills" value="{{k.strip()}}"> {{k.strip()}}</label>{% endfor %}</div>
+<div class="note"><input type="text" name="extra" placeholder="Other skills to add (comma separated)"><button class="sm">Regenerate resume</button></div>
+<p class="muted" style="font-size:12px;margin:4px 0 0">Only tick skills you can honestly speak to in an interview. The old PDF is replaced within ~10 minutes.</p></form></details>{% endif %}</div>
 {% else %}<div class="card empty">{{ ic("inbox") }}<div>Nothing here yet.</div></div>{% endfor %}
 {% if pages > 1 %}<div style="display:flex;gap:10px;justify-content:center;align-items:center;margin-top:18px">
 {% if p > 1 %}<a class="btn ghost sm" href="/jobs?view={{view}}&q={{q|urlencode}}&profile={{profile|urlencode}}&sort={{sort}}&p={{p-1}}">← Prev</a>{% endif %}

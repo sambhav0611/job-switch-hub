@@ -7,7 +7,7 @@ TABS: dict[str, list[str]] = {
     "Discovered Companies": ["company", "slug", "profile", "needsRecruiters", "foundAt", "notes"],
     "Jobs": ["jobId", "profile", "title", "company", "linkedinCompanyId", "location", "url", "score",
              "status", "isPriority", "applied", "appliedAt", "foundAt", "notes", "mailStatus", "tailoredUrl", "tailoredFileId", "tailoredAt", "atsMatch",
-             "tailorNote"],
+             "tailorNote", "missingSkills", "approvedSkills", "tailorRedo"],
     "JD": ["jobId", "description"],
     "Contacts": ["recruiterId", "name", "title", "company", "linkedinCompanyId", "linkedinUrl", "email",
                  "emailStatus", "enrichStatus", "enrichmentId", "isRelevant", "hold", "lane", "addedAt", "notes"],

@@ -46,6 +46,9 @@ class FakeDrive:
         self.uploads.append((name, data, folder, public))
         return {"id": f"F{len(self.uploads)}", "url": f"https://drive.google.com/file/d/F{len(self.uploads)}/view"}
 
+    def delete_file(self, file_id):
+        self.removed = getattr(self, "removed", []) + [file_id]
+
     def delete_older_than(self, folder, days, now=None):
         return list(self.deleted)
 
@@ -154,3 +157,27 @@ def test_mailer_still_uses_base_resume_url():
     from worker.jobhub import mailer
     src = open(mailer.__file__).read()
     assert "tailored" not in src.lower()
+
+
+def test_missing_skills_are_offered_then_approved_skills_regenerate():
+    s, d, g = store_with_job(), FakeDrive(), FakeGemini(resume_json())
+    tailor.run(s, g, d)
+    job = s.read("Jobs")[0]
+    assert "Kafka" in job["missingSkills"] and "mentoring" in job["missingSkills"]
+    s.update_rows("Jobs", "jobId", {"1": {"approvedSkills": "Kafka", "tailorRedo": "Y"}})
+    g2 = FakeGemini(resume_json(skills=[{"group": "Languages", "items": ["Java", "Kafka"]}, {"group": "Cloud", "items": ["AWS"]}]))
+    out = tailor.run(s, g2, d)
+    job = s.read("Jobs")[0]
+    assert out["made"] == 1 and len(d.uploads) == 2 and d.removed == ["F1"]
+    assert "USER-CONFIRMED SKILLS" in g2.prompts[0] and "Kafka" in g2.prompts[0].split("USER-CONFIRMED")[1]
+    assert job["tailoredFileId"] == "F2" and job["tailorRedo"] == "" and "Kafka" not in job["missingSkills"]
+    assert job["atsMatch"] == "75%" and "added by you: Kafka" in job["tailorNote"]
+
+
+def test_redo_failure_keeps_old_resume_and_stops_after_three():
+    s, d = store_with_job(tailoredUrl="old", tailoredFileId="F0", tailorRedo="Y", approvedSkills="Kafka"), FakeDrive()
+    g = FakeGemini("not json")
+    for _ in range(5):
+        tailor.run(s, g, d)
+    job = s.read("Jobs")[0]
+    assert job["tailoredUrl"] == "old" and job["tailorRedo"] == "" and len(g.prompts) == 3 and not d.uploads

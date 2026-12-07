@@ -200,6 +200,23 @@ def mark_job(request: Request, jobId: str = Form(...), to: str = Form(...), back
     return RedirectResponse(back_to if back_to.startswith("/jobs") else "/jobs", status_code=303)
 
 
+@app.post("/jobs/skills")
+def job_skills(request: Request, jobId: str = Form(...), skills: list[str] = Form(default=[]), extra: str = Form(""),
+               back_to: str = Form("/jobs")):
+    if not authed(request):
+        return RedirectResponse("/login", status_code=303)
+    store = get_store()
+    row = next((r for r in store.read("Jobs") if str(r.get("jobId")) == jobId), None)
+    chosen = [x.strip() for x in [*skills, *extra.split(",")] if x.strip()]
+    target = back_to if back_to.startswith("/jobs") else "/jobs"
+    if row is None or not chosen:
+        return RedirectResponse(target, status_code=303)
+    approved = list(dict.fromkeys([x.strip() for x in str(row.get("approvedSkills") or "").split(",") if x.strip()] + chosen))
+    store.update_rows("Jobs", "jobId", {jobId: {"approvedSkills": ", ".join(approved), "tailorRedo": "Y",
+                                                "tailorNote": "regenerating with: " + ", ".join(chosen)}})
+    return RedirectResponse(target, status_code=303)
+
+
 @app.post("/jobs/note")
 def job_note(request: Request, jobId: str = Form(...), notes: str = Form(""), back_to: str = Form("/jobs")):
     if not authed(request):

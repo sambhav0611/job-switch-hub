@@ -42,6 +42,20 @@ def file_name(name: str, company: str, title: str) -> str:
     return "_".join(x for x in (safe(name), safe(company)[:30], safe(title)[:30]) if x)[:90] + ".pdf"
 
 
+def split_skills(v) -> list[str]:
+    return list(dict.fromkeys(x.strip() for x in str(v or "").split(",") if x.strip()))
+
+
+def approved_block(skills: list[str]) -> str:
+    if not skills:
+        return ""
+    return ("\n\n## USER-CONFIRMED SKILLS (these override the truth rule, for these skills only)\n"
+            f"The candidate confirmed they have worked with: {', '.join(skills)}.\n"
+            "Add each one to the skills section using the JD's exact wording, and work it into the most relevant existing "
+            "experience bullet where it plausibly fits. Do not invent new metrics, employers or projects for them, and do "
+            "not list them under \"gaps\".")
+
+
 def tries(note: str) -> int:
     m = re.match(r"FAILED (\d+)/", note or "")
     return int(m.group(1)) if m else 0
@@ -86,9 +100,13 @@ def run(store, gemini, drive, now: datetime | None = None, log=print, client=Non
     if _due(cfg, now):
         out["deleted"] = cleanup(store, drive, folder, days, now, log)
 
-    jobs = [r for r in store.read("Jobs") if str(r.get("status")) == "HIGH" and not str(r.get("tailoredUrl", "")).strip()
-            and tries(str(r.get("tailorNote", ""))) < MAX_TRIES and not str(r.get("tailorNote", "")).startswith("resume expired")]
-    jobs.sort(key=lambda r: str(r.get("foundAt", "")), reverse=True)
+    rows = store.read("Jobs")
+    redo = [r for r in rows if str(r.get("tailorRedo", "")).strip().upper() == "Y" and str(r.get("tailoredFileId", "")).strip()
+            and tries(str(r.get("tailorNote", ""))) < MAX_TRIES]  # your approved-skills requests come first
+    fresh = [r for r in rows if str(r.get("status")) == "HIGH" and not str(r.get("tailoredUrl", "")).strip()
+             and tries(str(r.get("tailorNote", ""))) < MAX_TRIES and not str(r.get("tailorNote", "")).startswith("resume expired")]
+    fresh.sort(key=lambda r: str(r.get("foundAt", "")), reverse=True)
+    jobs = redo + [r for r in fresh if r not in redo]
     prompts = {str(r.get("promptCode", "")).strip(): str(r.get("prompt", "")) for r in store.read("Prompts")}
     template = prompts.get("TAILOR") or specmod.DEFAULT_TAILOR_PROMPT
     jd = {str(r.get("jobId")): str(r.get("description", "")) for r in store.read("JD")}
@@ -102,8 +120,9 @@ def run(store, gemini, drive, now: datetime | None = None, log=print, client=Non
                 desc = client.posting(job)["description"]
             if not desc:
                 raise ValueError("no job description saved for this job")
+            approved = split_skills(r.get("approvedSkills"))
             prompt = fill(template, title=r.get("title", ""), company=r.get("company", ""), location=r.get("location", ""),
-                          description=desc[:MAX_DESC], resume=base)
+                          description=desc[:MAX_DESC], resume=base) + approved_block(approved)
             data = parse_resume_json(gemini.generate_json(prompt, temperature=0.3))
             invented = resume_pdf.grounded(data, base)
             if invented:
@@ -112,15 +131,22 @@ def run(store, gemini, drive, now: datetime | None = None, log=print, client=Non
             kw = (data.get("jd_keywords") or {})
             pct, missing = resume_pdf.coverage(data, list(kw.get("hard") or []) + list(kw.get("soft") or []))
             f = drive.upload_pdf(file_name(data["name"], str(r.get("company", "")), str(r.get("title", ""))), pdf, folder, public)
+            gaps = [str(g) for g in data.get("gaps") or []]
+            lowered = {a.lower() for a in approved}
+            todo = [k for k in dict.fromkeys(missing + gaps) if k.lower() not in lowered][:20]
             note = (f"missing keywords: {', '.join(missing[:10])}" if missing else "all JD keywords covered")
-            gaps = [str(g) for g in data.get("gaps") or []][:5]
             if gaps:
-                note += " | gaps: " + ", ".join(gaps)
+                note += " | gaps: " + ", ".join(gaps[:5])
+            if approved:
+                note += " | added by you: " + ", ".join(approved)
             if trimmed:
                 note += f" | trimmed {trimmed} bullet(s) to fit one page"
             store.update_rows("Jobs", "jobId", {jid: {"tailoredUrl": f["url"], "tailoredFileId": f["id"],
                                                       "tailoredAt": now.strftime("%Y-%m-%d %H:%M"), "atsMatch": f"{pct}%",
-                                                      "tailorNote": note[:300]}})
+                                                      "tailorNote": note[:300], "missingSkills": ", ".join(todo),
+                                                      "tailorRedo": ""}})
+            if str(r.get("tailoredFileId", "")).strip():
+                drive.delete_file(str(r["tailoredFileId"]))  # the superseded version
             out["made"] += 1
             log(f"TAILORED {jid} {label}: ATS keyword match {pct}%")
         except (DriveError, RuntimeError, li.Blocked) as e:  # infrastructure trouble: stop, don't burn this job's retries
@@ -129,7 +155,10 @@ def run(store, gemini, drive, now: datetime | None = None, log=print, client=Non
             break
         except Exception as e:  # noqa: BLE001
             n = tries(str(r.get("tailorNote", ""))) + 1
-            store.update_rows("Jobs", "jobId", {jid: {"tailorNote": f"FAILED {n}/{MAX_TRIES}: {e}"[:300]}})
+            upd = {"tailorNote": f"FAILED {n}/{MAX_TRIES}: {e}"[:300]}
+            if n >= MAX_TRIES:
+                upd["tailorRedo"] = ""
+            store.update_rows("Jobs", "jobId", {jid: upd})
             out["failed"] += 1
             log(f"FAILED {jid} {label}: {e}")
     store.set_config("lastTailorAt", now.strftime("%Y-%m-%d %H:%M:%S"))
