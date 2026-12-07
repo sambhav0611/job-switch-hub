@@ -30,7 +30,7 @@ class FakeGemini:
     def __init__(self, data):
         self.data, self.prompts = data, []
 
-    def generate_json(self, prompt, temperature=0):
+    def generate_json(self, prompt, temperature=0, fallback=False):
         self.prompts.append(prompt)
         return json.dumps(self.data) if isinstance(self.data, dict) else self.data
 
@@ -181,3 +181,39 @@ def test_redo_failure_keeps_old_resume_and_stops_after_three():
         tailor.run(s, g, d)
     job = s.read("Jobs")[0]
     assert job["tailoredUrl"] == "old" and job["tailorRedo"] == "" and len(g.prompts) == 3 and not d.uploads
+
+
+class Flaky:
+    """Primary model always 429s; the next one answers."""
+    def __init__(self):
+        self.urls = []
+
+    def post(self, url, **kw):
+        self.urls.append(url)
+        if "gemini-3-flash-preview" in url:
+            return Resp({"error": "quota"}, ok=False, status=429)
+        return Resp({"candidates": [{"content": {"parts": [{"text": "{}"}]}}]})
+
+
+def test_tailor_falls_back_to_another_model_on_429_but_scoring_does_not():
+    from worker.jobhub.gemini import Gemini
+    g = Gemini("k", session=Flaky(), sleep=lambda s: None, log=lambda m: None)
+    assert g.generate_json("p", fallback=True) == "{}"
+    assert "gemini-2.5-flash" in g.session.urls[-1]
+    g2 = Gemini("k", session=Flaky(), sleep=lambda s: None, log=lambda m: None)
+    with pytest.raises(RuntimeError):
+        g2.generate_json("p")
+
+
+def test_gemini_outage_pauses_the_worker():
+    s, d = store_with_job(), FakeDrive()
+
+    class Down:
+        def generate_json(self, *a, **k):
+            raise RuntimeError("Gemini unavailable")
+
+    now = datetime(2026, 12, 7, 19, 0)
+    assert tailor.run(s, Down(), d, now=now)["skipped"]
+    g = FakeGemini(resume_json())
+    assert "paused" in tailor.run(s, g, d, now=now + timedelta(minutes=10))["skipped"] and not g.prompts
+    assert tailor.run(s, g, d, now=now + timedelta(minutes=31))["made"] == 1

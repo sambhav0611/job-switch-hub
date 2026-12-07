@@ -67,15 +67,17 @@ class Gemini:
     def _call(self, prompt: str) -> dict[str, int]:
         return parse_scores(self.generate_json(prompt))
 
-    def generate_json(self, prompt: str, temperature: float = 0) -> str:
-        """Raw JSON text from the first model that answers (same retry/fallback chain as scoring)."""
+    def generate_json(self, prompt: str, temperature: float = 0, fallback: bool = False) -> str:
+        """Raw JSON text from the first model that answers. fallback=True moves to the next model when one is
+        rate limited or overloaded (each model has its own quota); scoring keeps one model for consistent scores."""
         body = {"contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"responseMimeType": "application/json", "temperature": temperature}}
         thinking = {"thinkingConfig": {"thinkingBudget": 0}}  # scoring needs no reasoning; thinking made calls exceed the timeout
         models = [self.model] + [m for m in FALLBACK_MODELS if m != self.model]
+        last = ""
         for model in models:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-            for wait in RETRY_WAITS:
+            for wait in (RETRY_WAITS[:3] if fallback else RETRY_WAITS):
                 if wait:
                     self._sleep(wait)
                 gen = dict(body["generationConfig"], **thinking) if self._thinking_ok(model) else body["generationConfig"]
@@ -86,6 +88,7 @@ class Gemini:
                     continue
                 self.log(f"gemini {model}: HTTP {r.status_code}")
                 if r.status_code in (429, 500, 503):
+                    last = f"HTTP {r.status_code} {r.text[:150]!r}"
                     continue
                 if r.status_code == 400 and "thinking" in r.text.lower() and self._thinking_ok(model):
                     self._no_thinking.add(model)
@@ -99,5 +102,9 @@ class Gemini:
                 self.model = model
                 return text
             else:
-                raise RuntimeError("Gemini unavailable (rate limited or overloaded)")
+                if not fallback:
+                    raise RuntimeError("Gemini unavailable (rate limited or overloaded)")
+                self.log(f"gemini {model}: giving up on this model ({last})")
+        if last:
+            raise RuntimeError(f"Gemini unavailable on every model (rate limited or overloaded): {last}")
         raise RuntimeError("Gemini: no usable model found (tried " + ", ".join(models) + "); set GEMINI_MODEL")
