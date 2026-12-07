@@ -116,6 +116,14 @@ async def create_drafts(request: Request):
     return back("/drafts", f"Queued {r['drafts_queued']} drafts. The VM creates them within a few minutes.")
 
 
+@app.post("/jobs/nomail")
+def no_mail(request: Request, jobId: str = Form(...), undo: str = Form("")):
+    if not authed(request):
+        return JSONResponse({"ok": False}, status_code=401)
+    get_store().update_rows("Jobs", "jobId", {jobId: {"mailStatus": "" if undo else "SKIPPED"}})
+    return JSONResponse({"ok": True})
+
+
 @app.get("/drafts")
 def drafts(request: Request):
     if not authed(request):
