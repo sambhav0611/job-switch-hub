@@ -128,7 +128,7 @@ def run(store, gemini, drive, now: datetime | None = None, log=print, client=Non
             approved = split_skills(r.get("approvedSkills"))
             prompt = fill(template, title=r.get("title", ""), company=r.get("company", ""), location=r.get("location", ""),
                           description=desc[:MAX_DESC], resume=base) + approved_block(approved)
-            data = parse_resume_json(gemini.generate_json(prompt, temperature=0.3, fallback=True))
+            data = parse_resume_json(gemini.generate_json(prompt, temperature=0.3))
             invented = resume_pdf.grounded(data, base)
             if invented:
                 raise ValueError("model invented employers/schools: " + ", ".join(invented))
@@ -184,7 +184,7 @@ def main() -> int:
     e = os.environ
     store = SheetStore(e["GOOGLE_SERVICE_ACCOUNT_JSON"], e["SHEET_ID"])
     g = gm.Gmail(e["GMAIL_CLIENT_ID"], e["GMAIL_CLIENT_SECRET"], e["GMAIL_REFRESH_TOKEN"])
-    gemini = Gemini(e["GEMINI_API_KEY"], e.get("GEMINI_MODEL", "gemini-3-flash-preview"), log=stamped)
+    gemini = Gemini(e["GEMINI_API_KEY"], log=stamped)
     run(store, gemini, Drive(g._token), log=stamped, client=li.PoliteClient(log=stamped), resume_url=e.get("RESUME_URL", ""))
     return 0
 

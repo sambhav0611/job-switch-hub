@@ -80,3 +80,8 @@ Gmail credentials are NOT on Render; only the VM can touch your mailbox.
 4. The worker creates a Drive folder "JobHub Tailored Resumes" itself and saves its id in Config `resumeFolderId`.
 
 Config: `tailorEnabled` (TRUE), `tailorMaxPerRun` (4), `tailorRetentionDays` (7), `tailoredLinkPublic` (FALSE = only your Google account can open the link), `resumeFolderName`. Prompts tab: add promptCode `TAILOR` to override the default tailoring prompt. Mails always attach the base resume from `resumeUrl`.
+
+## Gemini models
+
+The app asks your key which models it can call and uses, in order: Gemini 3.8 Flash, 3.6 Flash, 4 Hydrogen, 3 Flash, 3.5 Flash Lite, 3.1 Flash Lite, 2.5 Flash Lite, Gemma 4 31B, Gemma 4 26B (those the key has). A model that hits its quota rests until the quota resets (state in `~/jobhub-data/gemini_state.json`) and the next one takes over.
+Check the chain: `python -m worker.jobhub.gemini_probe` (add `--test` to send one request to each). Pin your own order with `GEMINI_MODELS=id1,id2` in `/etc/jobhub.env` (`GEMINI_MODEL` is no longer used).

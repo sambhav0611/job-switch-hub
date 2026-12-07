@@ -183,28 +183,6 @@ def test_redo_failure_keeps_old_resume_and_stops_after_three():
     assert job["tailoredUrl"] == "old" and job["tailorRedo"] == "" and len(g.prompts) == 3 and not d.uploads
 
 
-class Flaky:
-    """Primary model always 429s; the next one answers."""
-    def __init__(self):
-        self.urls = []
-
-    def post(self, url, **kw):
-        self.urls.append(url)
-        if "gemini-3-flash-preview" in url:
-            return Resp({"error": "quota"}, ok=False, status=429)
-        return Resp({"candidates": [{"content": {"parts": [{"text": "{}"}]}}]})
-
-
-def test_tailor_falls_back_to_another_model_on_429_but_scoring_does_not():
-    from worker.jobhub.gemini import Gemini
-    g = Gemini("k", session=Flaky(), sleep=lambda s: None, log=lambda m: None)
-    assert g.generate_json("p", fallback=True) == "{}"
-    assert "gemini-2.5-flash" in g.session.urls[-1]
-    g2 = Gemini("k", session=Flaky(), sleep=lambda s: None, log=lambda m: None)
-    with pytest.raises(RuntimeError):
-        g2.generate_json("p")
-
-
 def test_gemini_outage_pauses_the_worker():
     s, d = store_with_job(), FakeDrive()
 

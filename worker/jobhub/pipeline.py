@@ -216,7 +216,7 @@ def main() -> int:
     store = SheetStore(e["GOOGLE_SERVICE_ACCOUNT_JSON"], e["SHEET_ID"])
     tg = Telegram(e["TELEGRAM_BOT_TOKEN"], e["TELEGRAM_CHAT_ID"])
     try:
-        s = run(store, li.PoliteClient(log=stamped), Gemini(e["GEMINI_API_KEY"], e.get("GEMINI_MODEL", "gemini-3-flash-preview"), log=stamped), tg,
+        s = run(store, li.PoliteClient(log=stamped), Gemini(e["GEMINI_API_KEY"], log=stamped), tg,
                 log=stamped, resume_url=e.get("RESUME_URL", ""))
         print("done", s)
         return 0
