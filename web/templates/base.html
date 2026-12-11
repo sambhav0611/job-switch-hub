@@ -19,7 +19,7 @@
 <title>Job Switch Hub</title><meta name="theme-color" content="#6c3bff">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/app.css?v={{ asset_v }}">
 <script>document.documentElement.dataset.theme=localStorage.theme||"light"</script>
 </head><body {% block bodyattrs %}{% endblock %}>
 {% if request.session.get("ok") %}
@@ -32,4 +32,4 @@
 <form method="post" action="/logout"><button class="icon-btn" title="Log out" style="padding:0;background:var(--surface);color:var(--text);box-shadow:none">{{ ic("out") }}</button></form></div>
 </div></header>{% endif %}
 {% block content %}<main>{% block body %}{% endblock %}</main>{% endblock %}
-<div id="toasts"></div>{% if msg %}<noscript><div class="alert">{{msg}}</div></noscript><div hidden>{{msg}}</div>{% endif %}<script src="/static/app.js" defer></script></body></html>
+<div id="toasts"></div>{% if msg %}<noscript><div class="alert">{{msg}}</div></noscript><div hidden>{{msg}}</div>{% endif %}<script src="/static/app.js?v={{ asset_v }}" defer></script></body></html>

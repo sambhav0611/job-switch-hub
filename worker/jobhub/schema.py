@@ -2,7 +2,7 @@
 
 TABS: dict[str, list[str]] = {
     "SearchProfiles": ["profile", "active", "location", "title", "jobType", "postedWithin", "companiesTab",
-                       "minExp", "maxExp", "minScore", "maxScore", "promptCode", "geoId", "notes"],
+                       "minExp", "maxExp", "minScore", "maxScore", "promptCode", "geoId", "notes", "contactsTab"],
     "Prompts": ["promptCode", "prompt"],
     "Discovered Companies": ["company", "slug", "profile", "needsRecruiters", "foundAt", "notes"],
     "Jobs": ["jobId", "profile", "title", "company", "linkedinCompanyId", "location", "url", "score",

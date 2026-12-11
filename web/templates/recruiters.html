@@ -4,10 +4,11 @@
 <textarea name="linkedinUrl" rows="3" placeholder="LinkedIn profile URLs, one per line"></textarea>
 <div class="toolbar"><input type="text" name="company" placeholder="Company (required)" style="flex:1;min-width:160px"><input type="text" name="name" placeholder="Name (optional)" style="flex:1;min-width:140px">
 <input type="text" name="email" placeholder="Email (optional, skips enrichment)" style="flex:1;min-width:180px">
+<select name="tab">{% for t in tabs %}<option value="{{t}}">{{t}}</option>{% endfor %}</select>
 <select name="lane"><option value="JOB">For jobs I apply to</option><option value="COLD">Cold outreach list</option></select></div>
 <button>Add recruiters</button></form></div>
 <h2>Latest <span class="pill-count">{{total}} total</span></h2>
-<table class="t"><thead><tr><th></th><th>Name</th><th>Company</th><th>Email</th><th>Status</th><th>Lane</th></tr></thead><tbody>
+<table class="t"><thead><tr><th></th><th>Name</th><th>Company</th><th>Email</th><th>Status</th><th>Lane</th><th>Tab</th></tr></thead><tbody>
 {% for c in contacts %}<tr><td style="width:56px"><div class="avatar" style="width:38px;height:38px;font-size:15px" data-avatar="{{c.name or c.company}}"></div></td>
 <td><b>{{c.name or "—"}}</b>{% if c.linkedinUrl %} <a href="{{c.linkedinUrl}}" target="_blank">{{ ic("ext") }}</a>{% endif %}</td><td>{{c.company}}</td><td class="muted">{{c.email}}</td>
-<td><i class="tag {{c.emailStatus or c.enrichStatus}}">{{c.emailStatus or c.enrichStatus or "pending"}}</i></td><td>{{ "Cold" if c.lane == "COLD" else "Job" }}</td></tr>{% endfor %}</tbody></table>{% endblock %}
+<td><i class="tag {{c.emailStatus or c.enrichStatus}}">{{c.emailStatus or c.enrichStatus or "pending"}}</i></td><td>{{ "Cold" if c.lane == "COLD" else "Job" }}</td><td class="muted">{{c._tab}}</td></tr>{% endfor %}</tbody></table>{% endblock %}

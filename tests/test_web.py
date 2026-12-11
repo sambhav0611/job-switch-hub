@@ -68,3 +68,34 @@ def test_approve_missing_skills_queues_regeneration(monkeypatch):
     assert j["approvedSkills"] == "Kafka, Redis, Go" and j["tailorRedo"] == "Y"
     c.post("/jobs/skills", data={"jobId": "J1", "skills": ["Kubernetes"]})
     assert next(r for r in s.read("Jobs") if r["jobId"] == "J1")["approvedSkills"] == "Kafka, Redis, Go, Kubernetes"
+
+
+def test_no_mail_button_removes_job_from_today_immediately(monkeypatch):
+    c, s = client(monkeypatch)
+    login(c)
+    assert "No mail needed" in c.get("/").text
+    r = c.post("/jobs/nomail", data={"jobId": "J1"}, headers={"x-fetch": "1"})
+    assert r.json() == {"ok": True}
+    assert next(j for j in s.read("Jobs") if j["jobId"] == "J1")["mailStatus"] == "SKIPPED"
+    assert "SDE II" not in c.get("/").text
+    c.post("/jobs/nomail", data={"jobId": "J1", "undo": "1"}, headers={"x-fetch": "1"})
+    assert "SDE II" in c.get("/").text
+
+
+def test_each_profile_uses_its_own_contacts_tab(monkeypatch):
+    from worker.jobhub import planner
+    c, s = client(monkeypatch)
+    s.append("SearchProfiles", [{"profile": "India", "contactsTab": "Contacts India"},
+                                {"profile": "Dubai", "contactsTab": "Contacts Dubai"}])
+    s.tabs["Jobs"][0]["profile"] = "Dubai"
+    s.append("Contacts India", [{"recruiterId": "RI", "name": "In", "company": "Acme", "email": "i@a.com", "emailStatus": "VALID"}])
+    s.append("Contacts Dubai", [{"recruiterId": "RD", "name": "Du", "company": "Acme", "email": "d@a.com", "emailStatus": "VALID"}])
+    plan = planner.build_plan(s)
+    assert [x["recruiterId"] for x in plan["new"][0]["candidates"]] == ["RD"]
+    s.tabs["Jobs"][0]["profile"] = "India"
+    assert [x["recruiterId"] for x in planner.build_plan(s)["new"][0]["candidates"]] == ["RI"]
+    login(c)
+    c.post("/recruiters/add", data={"linkedinUrl": "https://linkedin.com/in/z", "company": "Zed", "tab": "Contacts Dubai"})
+    assert any(x["company"] == "Zed" for x in s.read("Contacts Dubai"))
+    planner.submit(s, ["J1|RI"], [], [])
+    assert s.read("Outreach")[0]["recruiterId"] == "RI"

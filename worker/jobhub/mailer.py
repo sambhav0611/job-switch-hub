@@ -8,7 +8,7 @@ import random
 import time
 from datetime import datetime
 
-from . import bizdays, gmail as gm, planner, resume as resumemod, templates as tpl
+from . import bizdays, contacts as contactlib, gmail as gm, planner, resume as resumemod, templates as tpl
 from .spec import truthy
 
 
@@ -44,7 +44,7 @@ class Mailer:
             return out
         # one read per tab per run: the Sheets API allows only ~60 reads/min
         self._templates = {str(t.get("templateCode")): t for t in self.store.read("Templates")}
-        self._contacts = {str(c.get("recruiterId")): c for c in self.store.read("Contacts")}
+        self._contacts = {str(c.get("recruiterId")): c for c in contactlib.read_all(self.store)}
         self._sent_today = planner.sent_today(self.store, self.now().date())
         rows = {str(r.get("outreachId")): r for r in self.store.read("Outreach")}
         self.log(f"run start: {len(queue)} pending queue item(s)")

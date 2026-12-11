@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 
+from . import contacts as contactlib
 from .spec import DEFAULT_PROMPT, DEFAULT_TAILOR_PROMPT
 
 ENGINEER_TITLES = "Software Engineer, Software Development Engineer, SDE, SDE II, SDE 2, Software Engineer II, Backend Engineer, Member of Technical Staff"
@@ -11,11 +12,11 @@ ENGINEER_TITLES = "Software Engineer, Software Development Engineer, SDE, SDE II
 SEED = {
     "SearchProfiles": [
         {"profile": "India Big Tech", "active": "TRUE", "location": "India", "title": ENGINEER_TITLES,
-         "jobType": "Full time", "postedWithin": "Past 24 hours", "companiesTab": "Companies India",
+         "jobType": "Full time", "postedWithin": "Past 24 hours", "companiesTab": "Companies India", "contactsTab": "Contacts India",
          "minExp": 3, "maxExp": 8, "minScore": 80, "maxScore": 100, "promptCode": "DEFAULT",
          "notes": "Only companies listed in the 'Companies India' tab."},
         {"profile": "Dubai Software", "active": "TRUE", "location": "Dubai, United Arab Emirates",
-         "title": ENGINEER_TITLES, "jobType": "Full time", "postedWithin": "Past 24 hours", "companiesTab": "",
+         "title": ENGINEER_TITLES, "jobType": "Full time", "postedWithin": "Past 24 hours", "companiesTab": "", "contactsTab": "Contacts Dubai",
          "minExp": 3, "maxExp": 8, "minScore": 75, "maxScore": 100, "promptCode": "DEFAULT",
          "notes": "Blank companiesTab = any company."},
     ],
@@ -91,7 +92,13 @@ def setup(store) -> dict:
             have = {str(r.get(KEYS[tab], "")).strip() for r in store.read(tab)}
             store.append(tab, [r for r in rows if r[KEYS[tab]] not in have], raw=True)
     made = store.create_tab("Companies India", COMPANY_HEADERS)
-    return {"created": created, "companies_tab_created": made}
+    default_tab = {r["profile"]: r["contactsTab"] for r in SEED["SearchProfiles"]}
+    fill = {str(r.get("profile")): {"contactsTab": default_tab[str(r.get("profile"))]}
+            for r in store.read("SearchProfiles")
+            if str(r.get("profile")) in default_tab and not str(r.get("contactsTab", "")).strip()}
+    store.update_rows("SearchProfiles", "profile", fill)
+    contact_tabs = contactlib.ensure_tabs(store)
+    return {"created": created, "companies_tab_created": made, "contact_tabs_created": contact_tabs}
 
 
 def main() -> None:

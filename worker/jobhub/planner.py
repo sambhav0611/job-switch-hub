@@ -6,7 +6,7 @@ import re
 import uuid
 from datetime import date, datetime
 
-from . import bizdays
+from . import bizdays, contacts as contactlib
 from .spec import truthy
 
 LIVE = {"DRAFTING", "DRAFTED", "SENDING", "ACTIVE"}
@@ -79,13 +79,14 @@ def build_plan(store, now: datetime | None = None) -> dict:
     now = now or datetime.now(bizdays.IST)
     today = now.date()
     cfg = cfg_of(store)
-    contacts = store.read("Contacts")
+    contacts = contactlib.read_all(store)
+    profile_rows = store.read("SearchProfiles")
     outreach = store.read("Outreach")
     jobs = store.read("Jobs")
     templates = {str(t.get("templateCode")): t for t in store.read("Templates")}
-    by_company: dict[str, list[dict]] = {}
+    by_tab_company: dict[tuple[str, str], list[dict]] = {}
     for c in contacts:
-        by_company.setdefault(company_key(c.get("company")), []).append(c)
+        by_tab_company.setdefault((c["_tab"], company_key(c.get("company"))), []).append(c)
     live_recruiters = {str(o.get("recruiterId")) for o in outreach if o.get("state") in LIVE | {"REPLIED", "BOUNCED"}}
     done_pairs = {(str(o.get("recruiterId")), str(o.get("jobId"))) for o in outreach if o.get("jobId")}
     per_job = int(num(cfg.get("newPerJob"), 5))
@@ -94,6 +95,7 @@ def build_plan(store, now: datetime | None = None) -> dict:
     for j in jobs:
         if str(j.get("status")).upper() != "APPLIED" or str(j.get("mailStatus", "")).strip():
             continue
+        by_company = {k[1]: v for k, v in by_tab_company.items() if k[0] == contactlib.profile_tab(profile_rows, j.get("profile"))}
         cands = [c for c in by_company.get(company_key(j.get("company")), [])
                  if eligible(c, cfg) and str(c.get("lane", "")).upper() != "COLD"
                  and str(c.get("recruiterId")) not in live_recruiters
@@ -112,7 +114,8 @@ def build_plan(store, now: datetime | None = None) -> dict:
             if r:
                 reasons[r] = reasons.get(r, 0) + 1
         new.append({"job": j, "candidates": cands, "preselect": [str(c["recruiterId"]) for c in cands[:per_job]],
-                    "awaiting_email": len(pending), "reasons": reasons, "total_contacts": len(mine), "no_contacts": not by_company.get(company_key(j.get("company")))})
+                    "awaiting_email": len(pending), "reasons": reasons, "total_contacts": len(mine), "no_contacts": not by_company.get(company_key(j.get("company"))),
+                    "contacts_tab": contactlib.profile_tab(profile_rows, j.get("profile"))})
 
     maxm = int(num(cfg.get("maxMailsPerRecruiter"), 5))
     followups = []
@@ -154,7 +157,7 @@ def submit(store, new_pairs: list[str], followup_ids: list[str], cold_ids: list[
     now = now or datetime.now(bizdays.IST)
     stamp = now.strftime("%Y-%m-%d %H:%M:%S")
     plan = build_plan(store, now)
-    contacts = {str(c.get("recruiterId")): c for c in store.read("Contacts")}
+    contacts = {str(c.get("recruiterId")): c for c in contactlib.read_all(store)}
     jobs = {str(j.get("jobId")): j for j in store.read("Jobs")}
     outreach_rows, queue, job_marks, updates = [], [], {}, {}
 

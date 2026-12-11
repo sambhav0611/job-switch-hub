@@ -85,3 +85,6 @@ Config: `tailorEnabled` (TRUE), `tailorMaxPerRun` (4), `tailorRetentionDays` (7)
 
 The app asks your key which models it can call and uses, in order: Gemini 3.8 Flash, 3.6 Flash, 4 Hydrogen, 3 Flash, 3.5 Flash Lite, 3.1 Flash Lite, 2.5 Flash Lite, Gemma 4 31B, Gemma 4 26B (those the key has). A model that hits its quota rests until the quota resets (state in `~/jobhub-data/gemini_state.json`) and the next one takes over.
 Check the chain: `python -m worker.jobhub.gemini_probe` (add `--test` to send one request to each). Pin your own order with `GEMINI_MODELS=id1,id2` in `/etc/jobhub.env` (`GEMINI_MODEL` is no longer used).
+
+## Contacts per profile
+Each row in `SearchProfiles` has a `contactsTab` (e.g. `Contacts India`, `Contacts Dubai`; blank = `Contacts`). A job only picks recruiters from its own profile's tab. `init_sheets` creates the tabs and fills the two default profiles. Move any existing rows out of `Contacts` into the right tab (same columns). Cold-lane contacts can live in any tab.

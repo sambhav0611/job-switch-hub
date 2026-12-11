@@ -5,7 +5,7 @@ import os
 import re
 from datetime import datetime
 
-from . import bizdays, planner
+from . import bizdays, contacts as contactlib, planner
 from .telegram import esc
 
 OOO = re.compile(r"out of (the )?office|automatic reply|auto[- ]?reply|autoreply|away from (my )?(desk|email)|on leave", re.I)
@@ -55,7 +55,7 @@ def sync(store, gmail, notify=lambda text: None, now: datetime | None = None, lo
             updates[oid] = {"state": "EXHAUSTED", "endReason": "NO_REPLY"}
             out["exhausted"] += 1
     store.update_rows("Outreach", "outreachId", updates)
-    store.update_rows("Contacts", "recruiterId", contact_updates)
+    contactlib.update(store, contact_updates)
     for a in alerts:
         notify(a)
     store.set_config("lastSyncAt", now.strftime("%Y-%m-%d %H:%M:%S"))

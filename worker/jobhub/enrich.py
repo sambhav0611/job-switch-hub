@@ -9,7 +9,7 @@ from datetime import datetime
 
 import requests
 
-from . import bizdays, planner
+from . import bizdays, contacts as contactlib, planner
 from .spec import truthy
 
 BASE = "https://app.fullenrich.com/api/v1/contact/enrich/bulk"
@@ -82,7 +82,8 @@ def run(store, api_key: str, session=None, notify=lambda t: None, log=print) -> 
     s = session or requests.Session()
     h = {"Authorization": f"Bearer {api_key}"}
     cfg = planner.cfg_of(store)
-    contacts = store.read("Contacts")
+    contacts = contactlib.read_all(store)
+    tab_of = {str(c.get("recruiterId")): c["_tab"] for c in contacts}
     out = {"submitted": 0, "found": 0, "not_found": 0, "pending": 0}
 
     for eid in {str(c["enrichmentId"]) for c in contacts if str(c.get("enrichStatus")).upper() == "PENDING" and c.get("enrichmentId")}:
@@ -93,18 +94,20 @@ def run(store, api_key: str, session=None, notify=lambda t: None, log=print) -> 
             continue
         waiting = [c for c in contacts if str(c.get("enrichmentId")) == eid and str(c.get("enrichStatus")).upper() == "PENDING"]
         updates, found, missing = apply_result(j, waiting)
-        store.update_rows("Contacts", "recruiterId", updates)
+        contactlib.update(store, updates, tab_of)
         out["found"] += found
         out["not_found"] += missing
 
-    store.fill_blank_ids("Contacts", "recruiterId", "R", also_required=("name", "linkedinUrl"))
-    contacts = store.read("Contacts")
+    for t in contactlib.tabs(store):
+        store.fill_blank_ids(t, "recruiterId", "R", also_required=("name", "linkedinUrl"))
+    contacts = contactlib.read_all(store)
+    tab_of = {str(c.get("recruiterId")): c["_tab"] for c in contacts}
     ids, payload = prepare(contacts, cfg)
     if payload:
         r = s.post(BASE, headers=h, json=payload, timeout=60)
         j = r.json() if r.content else {}
         if r.ok and j.get("enrichment_id"):
-            store.update_rows("Contacts", "recruiterId", {i: {"enrichStatus": "PENDING", "enrichmentId": j["enrichment_id"]} for i in ids})
+            contactlib.update(store, {i: {"enrichStatus": "PENDING", "enrichmentId": j["enrichment_id"]} for i in ids}, tab_of)
             out["submitted"] = len(ids)
         else:
             hint = " (out of FullEnrich credits)" if r.status_code == 402 else " (check FULLENRICH_API_KEY)" if r.status_code == 401 else ""

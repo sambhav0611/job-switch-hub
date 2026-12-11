@@ -13,11 +13,12 @@
 {% for n in plan.new %}<div class="card hover" data-title="{{n.job.title}}"><div class="job" style="grid-template-columns:auto 1fr">
 <div class="avatar" data-avatar="{{n.job.company}}"></div>
 <div><div class="title">{{n.job.title}}</div><div class="meta"><span>{{n.job.company}}</span><a href="{{n.job.url}}" target="_blank">{{ ic("ext") }} job</a></div></div></div>
+<p class="muted" style="margin:10px 0 0;font-size:12.5px">Recruiters from <b>{{n.contacts_tab}}</b></p>
 {% if n.candidates %}<div class="chips">{% for c in n.candidates %}<label class="chip"><input type="checkbox" data-pick name="new" value="{{n.job.jobId}}|{{c.recruiterId}}" {{'checked' if c.recruiterId in n.preselect}}>
 <span><div>{{c.name or "Recruiter"}}<small>{{c.title or c.email}} <i class="tag {{c.emailStatus}}">{{c.emailStatus or "unverified"}}</i></small></div></span></label>{% endfor %}</div>
 {% else %}<p class="muted" style="margin:12px 0 0">{% if n.no_contacts %}No recruiters saved for this company. <a href="/recruiters">Add LinkedIn URLs →</a>
 {% elif n.awaiting_email and n.awaiting_email == n.total_contacts %}{{n.awaiting_email}} recruiter(s) waiting for email enrichment.{% else %}No eligible recruiters among {{n.total_contacts}} saved: {% for r,c in n.reasons.items() %}{{c}} {{r}}{{ "; " if not loop.last }}{% endfor %}.{% endif %}</p>{% endif %}
-<label class="check"><input type="checkbox" data-nomail="{{n.job.jobId}}"> No mail needed for this job</label></div>
+<div style="margin-top:10px"><button type="submit" class="ghost" formaction="/jobs/nomail" name="jobId" value="{{n.job.jobId}}" data-nomail="{{n.job.jobId}}">No mail needed for this job</button></div></div>
 {% else %}<div class="card empty">{{ ic("inbox") }}<div>Nothing new. Mark jobs as Applied from Telegram or the Jobs page.</div></div>{% endfor %}
 <h2>Follow-ups due <span class="pill-count">{{plan.followups|length}}</span></h2>
 {% if plan.followups %}<div class="card"><div class="chips">{% for f in plan.followups %}<label class="chip"><input type="checkbox" data-pick name="fu" value="{{f.outreach.outreachId}}" checked>

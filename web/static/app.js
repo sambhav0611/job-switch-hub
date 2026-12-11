@@ -89,17 +89,19 @@
     } catch { toast("Something went wrong, try again", "err"); e.submitter?.classList.remove("loading"); }
   });
 
-  // Today: "No mail needed" applies instantly and removes the card
-  document.addEventListener("change", async e => {
-    const box = e.target.closest("input[data-nomail]"); if (!box) return;
-    const card = box.closest(".card"), jobId = box.dataset.nomail;
+  // Today: "No mail needed" removes the card at once (no need to create drafts)
+  document.addEventListener("click", async e => {
+    const btn = e.target.closest("button[data-nomail]"); if (!btn) return;
+    e.preventDefault();
+    const card = btn.closest(".card"), jobId = btn.dataset.nomail;
+    btn.classList.add("loading");
     try {
       await post("/jobs/nomail", { jobId });
       card.querySelectorAll("input[data-pick]").forEach(c => c.checked = false); count();
       card.classList.add("leaving");
       toast(`${card.dataset.title || "Job"}: no mail needed`, "ok", { label: "Undo", fn: async () => { await post("/jobs/nomail", { jobId, undo: "1" }); location.reload(); } });
       setTimeout(() => card.remove(), 500);
-    } catch { box.checked = false; toast("Something went wrong, try again", "err"); }
+    } catch { btn.classList.remove("loading"); toast("Something went wrong, try again", "err"); }
   });
 
   // login shake

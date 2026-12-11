@@ -14,12 +14,13 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from worker.jobhub import bizdays, planner
+from worker.jobhub import bizdays, contacts as contactlib, planner
 from worker.jobhub.store import SheetStore
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=str(HERE / "templates"))
 app = FastAPI()
+templates.env.globals["asset_v"] = int(max((HERE / "static" / f).stat().st_mtime for f in ("app.js", "app.css")))
 app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 app.add_middleware(SessionMiddleware, secret_key=os.environ.get("SESSION_SECRET") or uuid.uuid4().hex,
                    max_age=7 * 86400, https_only=bool(os.environ.get("RENDER")), same_site="lax")
@@ -119,9 +120,9 @@ async def create_drafts(request: Request):
 @app.post("/jobs/nomail")
 def no_mail(request: Request, jobId: str = Form(...), undo: str = Form("")):
     if not authed(request):
-        return JSONResponse({"ok": False}, status_code=401)
+        return JSONResponse({"ok": False}, status_code=401) if request.headers.get("x-fetch") else RedirectResponse("/login", status_code=303)
     get_store().update_rows("Jobs", "jobId", {jobId: {"mailStatus": "" if undo else "SKIPPED"}})
-    return JSONResponse({"ok": True})
+    return JSONResponse({"ok": True}) if request.headers.get("x-fetch") else RedirectResponse("/today", status_code=303)
 
 
 @app.get("/drafts")
@@ -239,13 +240,14 @@ def job_note(request: Request, jobId: str = Form(...), notes: str = Form(""), ba
 def recruiters(request: Request):
     if not authed(request):
         return RedirectResponse("/login", status_code=303)
-    rows = get_store().read("Contacts")
-    return page(request, "recruiters.html", contacts=rows[-60:][::-1], total=len(rows))
+    s = get_store()
+    rows = contactlib.read_all(s)
+    return page(request, "recruiters.html", contacts=rows[-60:][::-1], total=len(rows), tabs=contactlib.tabs(s))
 
 
 @app.post("/recruiters/add")
 def add_recruiter(request: Request, linkedinUrl: str = Form(""), company: str = Form(""), name: str = Form(""),
-                  email: str = Form(""), lane: str = Form("JOB")):
+                  email: str = Form(""), lane: str = Form("JOB"), tab: str = Form("Contacts")):
     if not authed(request):
         return RedirectResponse("/login", status_code=303)
     urls = [u.strip() for u in linkedinUrl.replace(",", "\n").splitlines() if u.strip()] or [""]
@@ -255,8 +257,11 @@ def add_recruiter(request: Request, linkedinUrl: str = Form(""), company: str = 
     rows = [{"recruiterId": "R_" + uuid.uuid4().hex[:8], "name": name, "company": company.strip(), "linkedinUrl": u,
              "email": email.strip(), "emailStatus": "PROBABLE" if email.strip() else "", "lane": "COLD" if lane == "COLD" else "",
              "addedAt": stamp} for u in urls]
-    get_store().append("Contacts", rows)
-    return back("/recruiters", f"Added {len(rows)}. Emails get found automatically within ~20 min.")
+    s = get_store()
+    if tab not in contactlib.tabs(s):
+        return back("/recruiters", "Unknown contacts tab")
+    s.append(tab, rows)
+    return back("/recruiters", f"Added {len(rows)} to {tab}. Emails get found automatically within ~20 min.")
 
 
 @app.get("/status")
